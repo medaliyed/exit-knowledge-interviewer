@@ -6,11 +6,13 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from eki.audit import AuditDetails, AuditRecorder
-from eki.config import Settings, work_domains
+from eki.config import EmbeddingRole, Settings, configured_model, work_domains
 from eki.ingest.embedding import Embedder, HashingEmbedder
 from eki.ingest.redaction import RedactedText, redact
 from eki.llm import ModelError
-from eki.llm.litellm_model import _litellm
+from eki.llm.litellm_model import Endpoint, _litellm
+from eki.llm.providers import endpoint as role_endpoint
+from eki.llm.providers import timeout_seconds
 
 
 class SearchEmbedder(Embedder, Protocol):
@@ -28,20 +30,32 @@ def checked_vectors(vectors: list[list[float]], count: int) -> list[list[float]]
 class LiteLLMEmbedder:
     dimensions = 256
 
-    def __init__(self, model: str, timeout: float, domains: frozenset[str]) -> None:
+    def __init__(
+        self,
+        model: str,
+        timeout: float,
+        domains: frozenset[str],
+        endpoint: Endpoint | None = None,
+    ) -> None:
         self.model, self.timeout, self.domains = model, timeout, domains
+        self.endpoint = endpoint or Endpoint()
         self.name = f"litellm:{model}:256"
 
     def embed(self, texts: Sequence[RedactedText]) -> list[list[float]]:
         if not texts:
             return []
+        litellm = _litellm()
+        connection = self.endpoint.arguments()
         try:
-            response = _litellm().embedding(
+            response = litellm.embedding(
                 model=self.model,
                 input=[str(redact(t, work_email_domains=self.domains).text) for t in texts],
                 dimensions=256,
                 timeout=self.timeout,
                 encoding_format="float",
+                # One audited attempt is one provider request.
+                max_retries=0,
+                **connection,
             )
             data = sorted(response.data, key=lambda item: item["index"])
             if [item["index"] for item in data] != list(range(len(texts))):
@@ -78,12 +92,21 @@ class AuditedEmbedder:
         return result
 
 
+def litellm_embedder(settings: Settings, role: EmbeddingRole) -> LiteLLMEmbedder | None:
+    """The role's provider embedder as configured, or ``None`` when no model is named."""
+    model = configured_model(settings, role)
+    if not model:
+        return None
+    return LiteLLMEmbedder(
+        model,
+        timeout_seconds(settings, role),
+        work_domains(settings),
+        role_endpoint(settings, role),
+    )
+
+
 def build_embedder(settings: Settings) -> SearchEmbedder:
-    if settings.model_embedding:
-        return AuditedEmbedder(
-            LiteLLMEmbedder(
-                settings.model_embedding, settings.model_timeout_seconds, work_domains(settings)
-            ),
-            AuditRecorder(settings.database_url.get_secret_value()),
-        )
-    return HashingEmbedder()
+    embedder = litellm_embedder(settings, "embedding")
+    if embedder is None:
+        return HashingEmbedder()
+    return AuditedEmbedder(embedder, AuditRecorder(settings.database_url.get_secret_value()))

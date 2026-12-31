@@ -20,6 +20,7 @@ from eki.ingest.pipeline import store as store_snapshot
 from eki.interview.models import SECTIONS
 from eki.interview.service import InterviewService
 from eki.llm.litellm_model import LiteLLMModel
+from eki.llm.providers import chat_model
 from eki.mapping.store import save_mapping
 from tests.conftest import Scratch
 from tests.fakes import RecordingTracer, SimulatedExpert, expert_answers
@@ -33,17 +34,13 @@ GAPS = ("G1", "G3", "G7")
 def real_models() -> tuple[LiteLLMModel, LiteLLMModel]:
     settings = get_settings()
     try:
-        names = model_name(settings, "drafter"), model_name(settings, "interviewer")
+        for role in ("drafter", "interviewer"):
+            model_name(settings, role)
     except ConfigError as missing:
         pytest.skip(str(missing))
     if not has_provider_key():
         pytest.skip("no provider key in the environment")
-    domains = work_domains(settings)
-    timeout = settings.model_timeout_seconds
-    drafter, interviewer = (
-        LiteLLMModel(name, timeout=timeout, work_email_domains=domains) for name in names
-    )
-    return drafter, interviewer
+    return chat_model(settings, "drafter"), chat_model(settings, "interviewer")
 
 
 async def test_real_model_follows_up_leaves_open_and_asks_about_the_contradiction(

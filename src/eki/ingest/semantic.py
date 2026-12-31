@@ -9,25 +9,31 @@ from eki.config import Settings, work_domains
 from eki.ingest.embedding import HashingEmbedder
 from eki.ingest.index import recorded_model
 from eki.llm import ModelError
-from eki.search.embedding import AuditedEmbedder, LiteLLMEmbedder, SearchEmbedder
+from eki.search.embedding import (
+    AuditedEmbedder,
+    LiteLLMEmbedder,
+    SearchEmbedder,
+    litellm_embedder,
+)
 
 
 def configured(
     settings: Settings, *, run_id: UUID | None = None, identity: str | None = None
 ) -> SearchEmbedder:
-    model: str | None
+    embedder: LiteLLMEmbedder | None
     if identity == HashingEmbedder.name:
         return HashingEmbedder()
     if identity is not None:
         if not identity.startswith("litellm:") or not identity.endswith(":256"):
             raise ModelError("artifact index uses an unsupported model identity")
         model = identity[len("litellm:") : -len(":256")]
+        embedder = LiteLLMEmbedder(model, settings.model_timeout_seconds, work_domains(settings))
     else:
-        model = settings.model_artifact_embedding
-    if not model:
+        embedder = litellm_embedder(settings, "artifact_embedding")
+    if embedder is None:
         return HashingEmbedder()
     return AuditedEmbedder(
-        LiteLLMEmbedder(model, settings.model_timeout_seconds, work_domains(settings)),
+        embedder,
         AuditRecorder(settings.database_url.get_secret_value()),
         run_ids=None if run_id is None else (run_id,),
     )

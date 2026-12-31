@@ -1,5 +1,6 @@
 """F20 (7b): pairing, offline guards, scorecards and isolated real-service driving."""
 
+import asyncio
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -177,6 +178,49 @@ def test_cli_comparison_regression_sets_exit_one(
     monkeypatch.setattr(cli, "save", lambda value, path: saved.append(value))
     assert cli.main([*args, "--compare", str(previous)]) == 1
     assert len(saved) == 1 and "missing" in capsys.readouterr().out
+
+
+async def test_grader_builds_its_models_through_the_shared_factory(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """F23: an endpoint configured for a role applies to graded runs too."""
+    args = write_pair(tmp_path)
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql://unused",
+        model_drafter="hosted/drafter",
+        model_interviewer="local/interviewer",
+        model_options=json.dumps(
+            {"interviewer": {"api_base": "http://localhost:11434/v1", "max_tokens": 700}}
+        ),
+    )
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    monkeypatch.setenv("GROQ_API_KEY", "synthetic-test-key")
+    built: dict[str, Any] = {}
+
+    async def fake_run(*args: Any, **kwargs: Any) -> Report:
+        built.update(kwargs)
+        return report()
+
+    monkeypatch.setattr(cli, "run_all", fake_run)
+    monkeypatch.setattr(cli, "save", lambda value, path: None)
+    # main() starts its own event loop, so it runs outside this test's loop.
+    assert await asyncio.to_thread(cli.main, args) == 0
+
+    requests: list[dict[str, Any]] = []
+
+    async def provider(**request: Any) -> Any:
+        requests.append(request)
+        raise RuntimeError("stop before any reply")
+
+    monkeypatch.setattr("litellm.acompletion", provider)
+    for role in ("drafter", "interviewer"):
+        with pytest.raises(ModelError):
+            await built[role].complete([])
+    drafter, interviewer = requests
+    assert "api_base" not in drafter and drafter["max_tokens"] == 4096
+    assert interviewer["api_base"] == "http://localhost:11434/v1"
+    assert interviewer["max_tokens"] == 700
 
 
 async def test_scenarios_continue_after_an_exception_and_errors_never_echo_secrets(

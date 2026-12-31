@@ -1,16 +1,53 @@
 """``ChatModel`` backed by LiteLLM, so the provider is a matter of configuration.
 
-LiteLLM reads the provider key from the provider's usual environment variable
-(for example ``GROQ_API_KEY``); this module never sees it.
+By default LiteLLM reads the provider key from the provider's usual environment
+variable (for example ``GROQ_API_KEY``) and this module never sees it. A role
+may instead name its own endpoint and credential variable (``Endpoint``); that
+variable is read here, at the provider boundary, and nowhere else.
 """
 
 import json
 import os
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from eki.ingest.redaction import redact
 from eki.llm import Message, ModelError, Reply, ToolCall, ToolSpec, safe_identifier
+
+DEFAULT_MAX_TOKENS = 4096
+
+
+@dataclass(frozen=True)
+class Endpoint:
+    """Where a model is served, when that is not the provider's default.
+
+    Only these three connection arguments are ever forwarded to LiteLLM. The
+    credential is a variable *name*; its value is never stored on an adapter.
+    """
+
+    api_base: str | None = None
+    api_version: str | None = None
+    api_key_env: str | None = None
+
+    @property
+    def custom(self) -> bool:
+        """True when requests go somewhere other than the provider's default deployment."""
+        return bool(self.api_base or self.api_version)
+
+    def arguments(self) -> dict[str, str]:
+        """Connection arguments for one provider call. Raises ``ModelError`` without the key."""
+        arguments: dict[str, str] = {}
+        if self.api_base:
+            arguments["api_base"] = self.api_base
+        if self.api_version:
+            arguments["api_version"] = self.api_version
+        if self.api_key_env:
+            key = os.environ.get(self.api_key_env)
+            if not key:
+                raise ModelError(f"credential variable {self.api_key_env} is not set")
+            arguments["api_key"] = key
+        return arguments
 
 
 class LiteLLMModel:
@@ -20,12 +57,14 @@ class LiteLLMModel:
         *,
         timeout: float,
         work_email_domains: frozenset[str],
-        max_tokens: int = 4096,
+        max_tokens: int = DEFAULT_MAX_TOKENS,
+        endpoint: Endpoint | None = None,
     ) -> None:
         self.name = name
         self._timeout = timeout
         self._domains = work_email_domains
         self._max_tokens = max_tokens
+        self._endpoint = endpoint or Endpoint()
 
     async def complete(self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()) -> Reply:
         litellm = _litellm()
@@ -35,6 +74,9 @@ class LiteLLMModel:
             "messages": [self._wire(message) for message in messages],
             "timeout": self._timeout,
             "max_tokens": self._max_tokens,
+            # One audited attempt is one provider request: retries are the caller's decision.
+            "max_retries": 0,
+            **self._endpoint.arguments(),
         }
         if tools:
             request["tools"] = [

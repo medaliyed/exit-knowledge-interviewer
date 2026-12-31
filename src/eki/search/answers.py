@@ -17,7 +17,7 @@ from eki.config import Settings, work_domains
 from eki.errors import NotFoundError
 from eki.ingest.redaction import redact
 from eki.llm import ChatModel, Message, ModelError
-from eki.llm.litellm_model import LiteLLMModel
+from eki.llm.providers import chat_model
 from eki.llm.tracing import TracedModel, build_tracer
 from eki.runbook.maintenance import infos
 from eki.runbook.models import SECTION_NAMES, Citation, SectionName
@@ -400,11 +400,7 @@ def build_answers(settings: Settings, search: SearchService) -> AnswerService:
     model = None
     if settings.model_answerer:
         model = TracedModel(
-            LiteLLMModel(
-                settings.model_answerer,
-                timeout=settings.model_timeout_seconds,
-                work_email_domains=work_domains(settings),
-            ),
+            chat_model(settings, "answerer"),
             build_tracer(settings),
             step="answer",
             work_email_domains=work_domains(settings),

@@ -55,7 +55,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ConfigError(
                 "invalid settings; EKI_DATABASE_URL and valid EKI settings are required"
             ) from None
-        names = {role: model_name(settings, role) for role in ("drafter", "interviewer")}
+        for role in ("drafter", "interviewer"):
+            model_name(settings, role)  # a missing role stops here, before any other work
         path = args.report or ROOT / "reports/evals" / (
             datetime.now(UTC).strftime("%Y-%m-%dT%H-%M-%S.%fZ") + ".json"
         )
@@ -71,14 +72,12 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--compare must name a valid readable report") from None
         os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
         os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
-        from eki.llm.litellm_model import LiteLLMModel
+        from eki.llm.providers import chat_model
 
         domains = frozenset(d for scenario, _ in pairs for d in scenario.expert.work_domains)
         models = {
-            role: LiteLLMModel(
-                name, timeout=settings.model_timeout_seconds, work_email_domains=domains
-            )
-            for role, name in names.items()
+            "drafter": chat_model(settings, "drafter", work_email_domains=domains),
+            "interviewer": chat_model(settings, "interviewer", work_email_domains=domains),
         }
         report = asyncio.run(
             run_all(

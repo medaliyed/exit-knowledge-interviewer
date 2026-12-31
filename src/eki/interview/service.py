@@ -18,7 +18,7 @@ from langgraph.types import Command
 from eki import maintenance
 from eki.audit import AuditedModel, AuditError, AuditRecorder, Operation
 from eki.auth import current_principal
-from eki.config import Settings, model_name, work_domains
+from eki.config import Settings, work_domains
 from eki.errors import ConflictError as ConflictError
 from eki.errors import NotFoundError as NotFoundError
 from eki.followup import sessions as follow_ups
@@ -47,7 +47,7 @@ from eki.interview.models import (
 )
 from eki.interview.plan import approve as approve_plan
 from eki.llm import ChatModel, ModelError
-from eki.llm.litellm_model import LiteLLMModel
+from eki.llm.providers import chat_model
 from eki.llm.tracing import NullTracer, TracedModel, Tracer, build_tracer
 from eki.runbook.models import SectionName
 from eki.runbook.service import correct_entries
@@ -723,17 +723,10 @@ def build_service(settings: Settings) -> InterviewService:
     """The service as configured by the environment. Raises ``ConfigError`` without model names."""
     domains = work_domains(settings)
 
-    def model(role: Literal["interviewer", "drafter"]) -> ChatModel:
-        return LiteLLMModel(
-            model_name(settings, role),
-            timeout=settings.model_timeout_seconds,
-            work_email_domains=domains,
-        )
-
     return InterviewService(
         dsn=settings.database_url.get_secret_value(),
-        drafter=model("drafter"),
-        interviewer=model("interviewer"),
+        drafter=chat_model(settings, "drafter"),
+        interviewer=chat_model(settings, "interviewer"),
         embedder=HashingEmbedder(),
         work_email_domains=domains,
         tracer=build_tracer(settings),
