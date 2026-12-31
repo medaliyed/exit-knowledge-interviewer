@@ -12,7 +12,7 @@ from eki.config import Settings, get_settings
 from eki.search.answers import build_answers
 from eki.search.service import build_search
 from tests.conftest import Scratch
-from tests.live_support import has_provider_key
+from tests.live_support import opted_in
 from tests.search_support import READER, search_world
 
 pytestmark = [pytest.mark.live, pytest.mark.anyio]
@@ -23,7 +23,7 @@ def live_settings(scratch: Scratch, role: str) -> Settings:
     model = settings.model_embedding if role == "embedding" else settings.model_answerer
     if not model:
         pytest.skip(f"EKI_MODEL_{role.upper()} is not configured; no provider call made")
-    if not has_provider_key():
+    if not opted_in():
         pytest.skip("no explicit provider credential in environment; no provider call made")
     # All application/audit data stays in the disposable schema, including provider audits.
     return settings.model_copy(

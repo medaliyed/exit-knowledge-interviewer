@@ -24,7 +24,7 @@ from eki.llm.providers import chat_model
 from eki.mapping.store import save_mapping
 from tests.conftest import Scratch
 from tests.fakes import RecordingTracer, SimulatedExpert, expert_answers
-from tests.live_support import has_provider_key
+from tests.live_support import opted_in
 from tests.test_phase1_acceptance import run_pipeline
 
 pytestmark = [pytest.mark.live, pytest.mark.anyio]
@@ -38,7 +38,7 @@ def real_models() -> tuple[LiteLLMModel, LiteLLMModel]:
             model_name(settings, role)
     except ConfigError as missing:
         pytest.skip(str(missing))
-    if not has_provider_key():
+    if not opted_in():
         pytest.skip("no provider key in the environment")
     return chat_model(settings, "drafter"), chat_model(settings, "interviewer")
 

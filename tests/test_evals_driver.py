@@ -15,7 +15,7 @@ from pytest import CaptureFixture, MonkeyPatch
 from eki.config import Settings
 from eki.evals import driver
 from eki.evals.driver import load_pairs, run_all, run_scenario, scratch_schema, select_topic
-from eki.evals.guard import PROVIDER_KEYS
+from eki.evals.guard import LIVE_OPT_IN, PROVIDER_KEYS
 from eki.evals.models import Golden, Report, Scenario, ScenarioResult
 from eki.evals.report import compare, render, save
 from eki.llm import ModelError, Reply
@@ -123,6 +123,36 @@ def test_env_file_credentials_do_not_opt_in(
     monkeypatch.setattr(cli, "get_settings", forbidden)
     assert cli.main(args) == 2
     assert "no provider key exported" in capsys.readouterr().err
+
+
+def test_the_explicit_opt_in_admits_a_keyless_deployment_only_from_the_process(
+    tmp_path: Path, monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+) -> None:
+    """F23: a local endpoint has no provider key; EKI_LIVE_OPT_IN=1 must be exported."""
+    args = write_pair(tmp_path)
+    for name in (*PROVIDER_KEYS, LIVE_OPT_IN):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("EKI_LIVE_OPT_IN=1\n")
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql://unused",
+        model_drafter="ollama/local",
+        model_interviewer="ollama/local",
+    )
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    ran: list[bool] = []
+
+    async def fake_run(*args: Any, **kwargs: Any) -> Report:
+        ran.append(True)
+        return report()
+
+    monkeypatch.setattr(cli, "run_all", fake_run)
+    monkeypatch.setattr(cli, "save", lambda value, path: None)
+    assert cli.main(args) == 2
+    assert "EKI_LIVE_OPT_IN=1" in capsys.readouterr().err and not ran
+    monkeypatch.setenv(LIVE_OPT_IN, "1")
+    assert cli.main(args) == 0 and ran == [True]
 
 
 @pytest.mark.parametrize("missing", ["drafter", "interviewer"])

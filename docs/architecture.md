@@ -309,6 +309,14 @@ drafts; readers see approved entries only; everyone else gets 404
 `audit_events` with run, user and call ID, and no content. The write must
 succeed before a model or tool call is made (`src/eki/audit.py`).
 
+**Model providers.** Each of the five model roles is configured on its own:
+a LiteLLM model name plus optional endpoint, credential variable, API version
+and limits from `EKI_MODEL_OPTIONS`. Chat models are built by
+`eki.llm.providers.chat_model` and embedders by
+`eki.search.embedding.litellm_embedder`, for the runtime, the grader and live
+tests alike. A custom embedding endpoint is its own index identity
+([model-providers.md](model-providers.md)).
+
 ## Not built, or not verified
 
 - **Real sources.** The connectors read the synthetic local corpus only. There

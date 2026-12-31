@@ -62,6 +62,7 @@ uv run eki users add --email nadia.ferrand@example.com --name "Nadia Ferrand" --
 uv run eki users reset-password --email nadia.ferrand@example.com
 uv run eki users list
 uv run eki audit --auth --after 0 --limit 100
+uv run eki models check                   # each model role's configuration; no provider call
 uv run python evals/run.py --junit reports/quality.xml         # deterministic quality/privacy gate
 uv run python evals/grade.py --dry-run                        # validate owner-owned pairs, no DB/model
 uv run python evals/grade.py --only G3-month-end --max-calls 25 # opted-in real-model scorecard
@@ -69,7 +70,9 @@ uv run pytest -m live -s -rs tests/test_live_retrieval.py       # explicit opt-i
 ```
 
 Models are named in `EKI_MODEL_INTERVIEWER` and `EKI_MODEL_DRAFTER` (LiteLLM names);
-the provider key goes in `.env` under the provider's own name. Default tests use
+the provider key goes in `.env` under the provider's own name. Optional per-role
+endpoints, credential variables and limits go in `EKI_MODEL_OPTIONS` (Phase 10
+below). Default tests use
 `ScriptedModel` from `tests/fakes.py`; only explicitly selected live tests call
 real providers with credentials exported to the test process.
 
@@ -650,3 +653,45 @@ using only explicit entry/topic links. Readers receive references without transc
 access. A stale proposal must be explicitly refreshed and reviewed again; apply and
 approval remain separate. Follow-up capture stays separate from Phase 8's successor
 maintenance workflow. Synthetic acceptance does not establish real-model quality.
+
+
+## Phase 10: configurable model providers (F23)
+
+No migration. `EKI_MODEL_OPTIONS` is an optional JSON object keyed by role
+(`interviewer`, `drafter`, `answerer`, `embedding`, `artifact_embedding`) with
+`api_base`, `api_key_env`, `api_version`, `timeout_seconds` and, for chat roles,
+`max_tokens`. Absent options keep the previous behavior. Unknown roles/options
+(including an inline `api_key`), invalid URLs and nonpositive limits are refused
+when settings load; validation errors never repeat submitted values. Recipes
+for Groq, OpenAI, Anthropic, Gemini, Azure OpenAI, Ollama and OpenAI-compatible
+endpoints: `docs/model-providers.md`.
+
+Build chat models only with `eki.llm.providers.chat_model` and provider
+embedders only with `eki.search.embedding.litellm_embedder`; the runtime, the
+grader and live tests share them. `Endpoint` (`eki.llm.litellm_model`) forwards
+only `api_base`, `api_version` and the credential read from the named variable
+at call time; a missing variable raises `ModelError` before any request. Do not
+forward other SDK arguments. Provider calls send `max_retries=0`: one audited
+attempt is one provider request.
+
+`eki models check` prints each role's model, endpoint, limits, credential
+availability (names only) and the capability LiteLLM's bundled model list
+states, without a database or a provider call. Exit 1: a named credential is
+missing, a required role has no model, or the list says the model cannot do
+the job. Unlisted/custom deployments report `unknown`, which is not a failure.
+
+An embedder at the provider's default endpoint keeps the identity
+`litellm:<model>:256`. A custom `api_base`/`api_version` yields
+`litellm+<digest>:<model>:256`; the digest covers endpoint and version only, so
+credential rotation changes nothing. A saved custom artifact identity resolves
+to its matching configuration or fails with a reindex/configuration error; a
+saved default identity is always queried at the default endpoint. The drafting
+fingerprint (`chat_configuration`) includes endpoint, API version, timeout and
+output cap, and equals the pre-Phase-10 value when no options are set.
+
+Live tests and `evals/grade.py` accept `EKI_LIVE_OPT_IN=1` exported to the
+process as consent for keyless or custom-credential deployments
+(`eki.evals.guard.opted_in`); an exported provider key still works and `.env`
+alone never does. No real provider run was made for this phase; a first graded
+run on 2026-12-31 stopped at the first call because the configured Groq key
+had expired. See `docs/plans/phase-10.md` (Outcome).

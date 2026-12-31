@@ -79,6 +79,7 @@ to change:
 | `EKI_MODEL_DRAFTER`, `EKI_MODEL_INTERVIEWER` | LiteLLM model names for plan drafting and interviewing (required for those steps) |
 | `GROQ_API_KEY` (or your provider's variable) | Provider credential, under the provider's own name |
 | `EKI_MODEL_TIMEOUT_SECONDS` | Per-call model timeout (default 60) |
+| `EKI_MODEL_OPTIONS` | Optional per-role endpoint, credential variable, API version and limits (JSON). See [docs/model-providers.md](docs/model-providers.md); check with `uv run eki models check` |
 | `EKI_MODEL_EMBEDDING` | Optional runbook embedder (256 dimensions). Blank uses offline hashing |
 | `EKI_MODEL_ARTIFACT_EMBEDDING` | Optional source-artifact embedder (256 dimensions). Blank uses offline hashing |
 | `EKI_MODEL_ANSWERER` | Optional Q&A evidence selector. Blank uses deterministic extraction |
@@ -323,7 +324,8 @@ uv run python evals/grade.py --dry-run \
 ```
 
 To grade them, configure `EKI_DATABASE_URL`, `EKI_MODEL_DRAFTER` and
-`EKI_MODEL_INTERVIEWER`, export the provider key, then remove `--dry-run` and
+`EKI_MODEL_INTERVIEWER`, export the provider key (or `EKI_LIVE_OPT_IN=1` for a
+keyless or custom-credential deployment), then remove `--dry-run` and
 optionally add `--only G3-month-end --max-calls 25`. Each scenario runs in a
 temporary Postgres schema within a shared call budget. The command prints a
 scorecard and saves a redacted JSON report under `reports/evals/`; add
@@ -364,7 +366,7 @@ tests/          tests; synthetic corpus in tests/fixtures/
 | 7 | Golden interview evaluations | Implemented; drafts await owner adoption, no paid run yet |
 | 8 | Successor handover, review dates, reader flags | Implemented |
 | 9 | Focused follow-up interviews | Implemented with synthetic acceptance evidence |
-| 10 | Configurable model providers per role | [Proposed](docs/plans/phase-10.md), awaiting approval |
+| 10 | Configurable model providers per role | Implemented; no real-provider run yet ([recipes](docs/model-providers.md)) |
 
 Still open across phases:
 

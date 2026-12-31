@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from eki.config import ConfigError, get_settings, model_name
 from eki.evals.driver import ROOT, load_pairs, run_all
-from eki.evals.guard import has_provider_key
+from eki.evals.guard import opted_in
 from eki.evals.models import Report
 from eki.evals.report import compare, render, save
 
@@ -45,9 +45,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{len(pairs)} scenarios validated; no database or model work")
             return 0
         # Check the actual process before any SDK import can load a .env file.
-        if not has_provider_key():
+        if not opted_in():
             raise ConfigError(
-                "no provider key exported to the process; a .env entry alone is not consent"
+                "no provider key exported to the process; a .env entry alone is not consent. "
+                "For a keyless or custom-credential deployment, export EKI_LIVE_OPT_IN=1"
             )
         try:
             settings = get_settings()

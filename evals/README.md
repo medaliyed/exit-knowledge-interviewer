@@ -21,6 +21,10 @@ below are available for a future explicit opt-in; they are not needed for the
 synthetic quality gate. Select the intended model roles, export credentials to
 the test process and record an agreed call/token budget before paid checks.
 A key present only in `.env` does not satisfy the live-test guard.
+A keyless local endpoint, or a credential under a custom variable name
+(`EKI_MODEL_OPTIONS`, see [model providers](../docs/model-providers.md)), has no
+recognised provider key to export: export `EKI_LIVE_OPT_IN=1` instead. Live tests
+and the grader build models through the same factories as the runtime.
 
 | Suite | Model roles/settings | What it checks |
 | --- | --- | --- |

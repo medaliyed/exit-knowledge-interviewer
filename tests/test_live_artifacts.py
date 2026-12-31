@@ -11,7 +11,7 @@ from eki.ingest.redaction import RedactedText
 from eki.ingest.semantic import configured
 from tests import builders
 from tests.conftest import Scratch
-from tests.live_support import has_provider_key
+from tests.live_support import opted_in
 
 pytestmark = pytest.mark.live
 
@@ -21,7 +21,7 @@ def test_live_artifact_paraphrases(scratch: Scratch, attempt: int) -> None:
     settings = get_settings()
     if not settings.model_artifact_embedding:
         pytest.skip("EKI_MODEL_ARTIFACT_EMBEDDING is not configured; no provider call made")
-    if not has_provider_key():
+    if not opted_in():
         pytest.skip("no explicit provider credential in environment; no provider call made")
     settings = settings.model_copy(update={"database_url": SecretStr(scratch.dsn)})
     artifacts = [

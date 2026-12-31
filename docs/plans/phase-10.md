@@ -1,7 +1,9 @@
-# Phase 10 proposal: configurable model providers
+# Phase 10: configurable model providers
 
-**Status:** proposed on 2026-11-16; awaiting approval before implementation.
-**Proposed requirement F23:** independently configure hosted or local model
+**Status:** proposed on 2026-11-16; approved and implemented on 2026-12-31
+(10a–10c). The outcome at the end records what shipped and the actual
+verification. No real provider run was made.
+**Requirement F23:** independently configure hosted or local model
 providers for each model role, with consistent runtime/evaluation configuration,
 explicit capability requirements and isolated embedding spaces.
 
@@ -126,3 +128,75 @@ Primary references checked while preparing this proposal:
 Implementation approval is required by `CLAUDE.md`'s working agreement:
 "Plan one phase at a time, save it to `docs/plans/phase-N.md`, and wait for
 human approval before writing implementation code."
+
+## Outcome — 2026-12-31
+
+Implemented on branch `phase-10-model-providers` in three commits (10a, 10b,
+10c), test first. No migration and no new dependency.
+
+**Shipped**
+
+- `EKI_MODEL_OPTIONS`: typed per-role `api_base`, `api_key_env`, `api_version`,
+  `timeout_seconds` and chat `max_tokens`, validated when settings load.
+  Existing `EKI_MODEL_*` settings are unchanged.
+- One construction path: `eki.llm.providers.chat_model` and
+  `eki.search.embedding.litellm_embedder`, used by the interview service,
+  answer selection, runbook and artifact embedding, `evals/grade.py` and the
+  live interview test.
+- `eki models check`, reading only settings, the process environment and
+  LiteLLM's bundled model list.
+- Embedding identities per deployment, safe artifact identity resolution and a
+  drafting fingerprint that includes endpoint, API version and limits.
+- `EKI_LIVE_OPT_IN=1` as explicit consent for keyless/custom-credential live
+  runs; provider recipes in `docs/model-providers.md`.
+
+**Decisions made during implementation**
+
+- *Credential read at call time, not at construction.* Outside production mode
+  LiteLLM loads `.env` when it is first imported, so a construction-time check
+  would wrongly reject a credential placed there. A missing variable raises
+  `ModelError` before any request is sent.
+- *SDK retries pinned to zero.* The pinned LiteLLM defaults OpenAI-compatible
+  clients to two SDK retries when `max_retries` is not given, so one audited
+  attempt could have been up to three provider requests. Chat and embedding
+  calls now send `max_retries=0`; recovery stays with the workflow.
+- *Settings errors hide input.* A settings validation error previously printed
+  the supplied values, including the database URL. `hide_input_in_errors` is
+  now set for all settings, not only the new one.
+- *Opt-in is one variable.* Custom credential names are not looked up by the
+  guard, which keeps the guard ahead of settings loading as before. A custom
+  credential must still be exported to reach the provider in a graded run.
+- *The preflight reads the bundled list directly* instead of
+  `litellm.get_model_info`, which can query a local server for some providers.
+
+**Acceptance criteria**
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 | Met | `test_a_role_without_options_keeps_the_existing_request`; `uv run eki models check` on the unchanged local Groq configuration exits 0 |
+| 2 | Met | `tests/test_model_providers.py` (per-role and mixed endpoints through runtime factories), `test_grader_builds_its_models_through_the_shared_factory` |
+| 3 | Met | existing `tests/test_llm.py`, `tests/test_search_embedding.py` and red-team contracts pass unchanged |
+| 4 | Met | 17 invalid-option cases refused at settings load; `test_check_separates_known_incompatible_from_unknown` |
+| 5 | Met | `tests/test_model_identity.py` identity, artifact-resolution and fingerprint tests |
+| 6 | Met for the paths tested | invalid-option errors, provider errors and `eki models check` output are asserted free of credential and database-password values |
+| 7 | Met | see below |
+
+**Verification run (local, 2026-12-31)**
+
+- `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`: clean.
+- `uv run pytest -q`: 557 passed.
+- `uv run pytest -q -m db`: 414 passed.
+- `uv run python evals/run.py --junit reports/quality.xml`: 78 passed, 0 failed.
+- Frontend tests were not run; no frontend file changed.
+
+**Not verified**
+
+- No provider was called. Recipes follow the pinned LiteLLM's provider
+  prefixes and credential variable names, checked offline; none was run
+  against its provider.
+- A first graded run (`evals/grade.py --only G3-month-end --max-calls 25`,
+  review drafts) was attempted before this phase and stopped at its first call:
+  the Groq key in `.env` had expired, and so had the OpenAI key. Real-model
+  evidence (F15, F20) is still open and needs a new key.
+- Whether a given embedding deployment honours `dimensions=256` is only known
+  at its first call; a wrong size is refused.

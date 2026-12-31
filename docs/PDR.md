@@ -40,6 +40,7 @@ explicit maintenance handover, the current owner reviews later entry changes.
 | F20 | Golden interview evaluations: strict scenario/golden files, isolated real-service runs, shared model-call budgets, deterministic scorecards and comparable redacted reports. Phase 7; paid evidence pending. |
 | F21 | Maintain knowledge after the expert leaves: explicit successor ownership and attributed re-approval, entry review-by dates, freshness across retrieval/export, and reader flags with owner triage. Implemented: Phase 8. |
 | F22 | Focused follow-up interviews while the original expert is reachable: explicit reader requests, owner triage, reviewed scope and durable budgets, private entry proposals, linked citations/corrections, explicit apply/re-approval and gap resolution through browser, CLI and HTTP/shared services. Phase 9. |
+| F23 | Independently configured hosted or local model providers per role (drafter, interviewer, answerer, runbook and artifact embeddings): optional endpoint, credential variable, API version and limits; a provider-free preflight; isolated embedding spaces per deployment; one construction path for runtime, grader and live tests. Phase 10; no real-provider run yet. |
 
 ## Stack
 
@@ -67,6 +68,7 @@ explicit maintenance handover, the current owner reviews later entry changes.
 | 7 | Golden interview evals | [Phase 7 PDR](plans/phase-7.md): bounded real-model interviews, deterministic grading, saved reports and comparisons; owner-review drafts for G1–G8. |
 | 8 | Knowledge maintenance | [Phase 8 PDR](plans/phase-8.md): successor handover, review dates and reader flags. Implemented. |
 | 9 | Follow-up interviews | [Phase 9 PDR](plans/phase-9.md): gap intake, bounded focused sessions, cited entry proposals, approval-linked resolution and browser/CLI journeys. |
+| 10 | Configurable model providers | [Phase 10 plan](plans/phase-10.md): per-role provider options, compatibility preflight, embedding identities and provider recipes. |
 
 Each phase is planned separately in `docs/plans/phase-N.md` and needs human
 approval before implementation starts. The hard rules that apply to every
@@ -92,6 +94,7 @@ line and, where there is one, their Outcome section.
 | 7 Golden interview evals | [docs/plans/phase-7.md](plans/phase-7.md) | F20 implemented 2026-11-15; draft adoption and paid model evidence pending |
 | 8 Knowledge maintenance | [docs/plans/phase-8.md](plans/phase-8.md) | F21 implemented 2026-11-15; successor review, freshness and reader feedback |
 | 9 Follow-up interviews | [docs/plans/phase-9.md](plans/phase-9.md) | F22: implementation and synthetic acceptance evidence recorded in the phase outcome |
+| 10 Configurable model providers | [docs/plans/phase-10.md](plans/phase-10.md) | F23 implemented 2026-12-31 with synthetic contract tests; no real-provider run |
 
 Added after the phases: synthesis keeps drafts the expert edited by hand
 (F10), review lists claims that say more than the answer they cite (F9), and
