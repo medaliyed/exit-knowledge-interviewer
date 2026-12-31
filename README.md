@@ -43,6 +43,8 @@ The workflow is a fixed LangGraph graph with one agentic node, the interviewer.
 | [docs/plans/](docs/plans/) | The approved plan and outcome of each phase |
 | [frontend/README.md](frontend/README.md) | Browser workspace source layout, development server and browser tests |
 | [evals/README.md](evals/README.md) | Golden interview scenario formats, scoring and exit codes |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution terms, project rules and how to submit a change |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability privately |
 
 ## Requirements
 
@@ -250,6 +252,7 @@ These use database credentials directly and are meant for a trusted local operat
 | `eki users add / update / reset-password / disable / enable / revoke-sessions / list` | Manage browser accounts; reset links last one hour |
 | `eki access --run ID --owner SUBJECT --readers SUBJECT...` | Set run owner and readers (`--readers` with no subjects revokes all) |
 | `eki audit --run ID` / `--auth` / `--run-less` | Read the metadata-only audit log of a run, of sign-ins, or of events that belong to no run (such as `eki models check --ping`) |
+| `eki usage --run ID [--json]` | Total a run's model calls and tokens per operation and model, from the audit log |
 | `eki models check [--ping]` | Show each model role's configuration without calling a provider; `--ping` adds one small real, audited call per role |
 | `eki maintenance --run ID` / `eki handover --run ID --to SUBJECT ...` | Inspect the review queue and owner; transfer a run to a successor |
 | `eki index-runbook [--once]` | Process queued search-index jobs |
@@ -406,7 +409,8 @@ tests/          tests; synthetic corpus in tests/fixtures/
 
 Added between phases: each entry lists the artifacts that prompted its
 questions ([plan](docs/plans/entry-prompting-artifacts.md)), and
-`eki audit --run-less` lists events that belong to no run.
+`eki audit --run-less` lists events that belong to no run, and
+`eki usage --run ID` totals a run's model calls and tokens.
 
 Still open across phases:
 
@@ -420,8 +424,6 @@ Still open across phases:
   itself; `docker compose` starts only Postgres and Langfuse. `/healthz`
   answers `ok` without checking the database.
 - No command or route deletes a run or an expert's stored interview data.
-- Token usage is recorded for every model call in the audit log, but nothing
-  totals it per run.
 - The dependency audit ignores four `orjson` advisories that have no fixed
   release yet; it fails again as soon as one is published.
 
@@ -444,6 +446,8 @@ YEDEAS.
 
 For a commercial license, contact the owner through GitHub:
 <https://github.com/medaliyed>.
+
+Contributions are welcome under the terms in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The license text decides; this summary does not replace it. Because commercial
 use is restricted, this is not an open-source license as the Open Source
