@@ -33,9 +33,10 @@ The workflow is a fixed LangGraph graph with one agentic node, the interviewer.
 | Read | For |
 | --- | --- |
 | [docs/tutorial.md](docs/tutorial.md) | **Start here.** Your first run, step by step, with the output to expect |
-| [docs/PDR.md](docs/PDR.md) | Requirements F1 to F22, stack, phases, current status |
+| [docs/PDR.md](docs/PDR.md) | Requirements F1 to F23, stack, phases, current status |
 | [docs/architecture.md](docs/architecture.md) | Pipeline, components, workflow graph, data model, with diagrams |
 | [docs/flows/](docs/flows/index.md) | One page per runtime flow, recovery boundaries and known gaps |
+| [docs/model-providers.md](docs/model-providers.md) | Model setup per provider (Groq, OpenAI, Anthropic, Gemini, Azure OpenAI, Ollama, OpenAI-compatible) and how to check it |
 | [docs/ui/ui-pdr.md](docs/ui/ui-pdr.md) | What the browser workspace must do: users, screens, states, acceptance criteria |
 | [CLAUDE.md](CLAUDE.md) | Hard rules, working agreement, full API and configuration reference |
 | [docs/fixtures-spec.md](docs/fixtures-spec.md) | The synthetic corpus and the gaps planted in it |
@@ -110,6 +111,7 @@ uv run eki map  --run RUN_ID
 uv run eki gaps --run RUN_ID --limit 10
 
 # 3. Draft the interview plan (model calls). Prints a plan ID.
+#    Optional first: uv run eki models check --ping   (one small real call per model role)
 uv run eki plan --run RUN_ID
 #    If interrupted, use the generation ID printed before drafting:
 #    uv run eki plan --run RUN_ID --generation-status GENERATION_ID   (no model calls)
@@ -128,6 +130,12 @@ Mail is never read unless you name folders, and personal or private folders
 are refused. If the interview is interrupted after an answer was accepted,
 `eki interview` offers `/retry` on reconnect; the saved answer does not need
 to be retyped. Entry review needs the reviewer's `EKI_API_TOKEN` (next section).
+
+Every claim in a drafted entry cites the interview answer it came from, and
+review marks claims that say more than that answer. Each entry also lists,
+under "Prompted by", the tickets, commits or emails that its plan questions
+quoted, by ID and kind. That list shows where the questions came from; it is
+not evidence for a claim.
 
 ## Search, ask and export
 
@@ -152,7 +160,9 @@ uv run eki export --run RUN_ID --output runbook.md  # refuses to overwrite a fil
 ```
 
 Only approved entries are found. `eki ask` answers with exact approved claims
-and their citations, or says the runbook does not cover the question.
+and their citations, or says the runbook does not cover the question. The
+export is Markdown: all seven sections of each approved entry, its approval
+details and version, source footnotes and the "Prompted by" list.
 
 Approving an entry queues a search-index job. The API processes these in the
 background. Without the API running, process them with
@@ -239,7 +249,9 @@ These use database credentials directly and are meant for a trusted local operat
 | --- | --- |
 | `eki users add / update / reset-password / disable / enable / revoke-sessions / list` | Manage browser accounts; reset links last one hour |
 | `eki access --run ID --owner SUBJECT --readers SUBJECT...` | Set run owner and readers (`--readers` with no subjects revokes all) |
-| `eki audit --run ID` / `eki audit --auth` | Read the metadata-only audit log of a run, or of sign-ins |
+| `eki audit --run ID` / `--auth` / `--run-less` | Read the metadata-only audit log of a run, of sign-ins, or of events that belong to no run (such as `eki models check --ping`) |
+| `eki models check [--ping]` | Show each model role's configuration without calling a provider; `--ping` adds one small real, audited call per role |
+| `eki maintenance --run ID` / `eki handover --run ID --to SUBJECT ...` | Inspect the review queue and owner; transfer a run to a successor |
 | `eki index-runbook [--once]` | Process queued search-index jobs |
 | `eki reindex-artifacts --run ID` | Replace a run's artifact index with the configured artifact embedder |
 
@@ -279,7 +291,7 @@ npm run test:e2e      # browser workflows and accessibility (Playwright)
 
 More than half of the Python tests are database tests, so a plain
 `uv run pytest` skips them. CI runs all of the above on every push and pull
-request. It also rebuilds the frontend and fails if the committed assets
+request, in three parallel jobs. It also rebuilds the frontend and fails if the committed assets
 differ, and it runs the follow-up journey in a real browser against the API
 (`uv run pytest -q -m db tests/test_follow_up_browser.py`). CI never calls a
 paid model.
@@ -389,14 +401,28 @@ tests/          tests; synthetic corpus in tests/fixtures/
 | 7 | Golden interview evaluations | Implemented; drafts await owner adoption, no paid run yet |
 | 8 | Successor handover, review dates, reader flags | Implemented |
 | 9 | Focused follow-up interviews | Implemented with synthetic acceptance evidence |
-| 10 | Configurable model providers per role | Implemented; no real-provider run yet ([recipes](docs/model-providers.md)) |
+| 10 | Configurable model providers per role, `eki models check --ping` | Implemented; no real-provider run yet ([recipes](docs/model-providers.md)) |
+| 11 | First real source: a local git clone, read-only and offline | Proposed, not approved or built ([plan](docs/plans/phase-11.md)) |
+
+Added between phases: each entry lists the artifacts that prompted its
+questions ([plan](docs/plans/entry-prompting-artifacts.md)), and
+`eki audit --run-less` lists events that belong to no run.
 
 Still open across phases:
 
 - No run against a real model yet, so interview quality, semantic retrieval
-  and model-selected answers are unverified.
+  and model-selected answers are unverified. A first graded run on 2026-12-31
+  stopped at its first call because the provider key had expired.
 - Source connectors read the synthetic corpus only.
 - A model call interrupted before its result was saved may run, and be billed,
   again on recovery.
+- There is no container image or deployment and backup guide for the app
+  itself; `docker compose` starts only Postgres and Langfuse. `/healthz`
+  answers `ok` without checking the database.
+- No command or route deletes a run or an expert's stored interview data.
+- Token usage is recorded for every model call in the audit log, but nothing
+  totals it per run.
+- The dependency audit ignores four `orjson` advisories that have no fixed
+  release yet; it fails again as soon as one is published.
 
 The full list of known gaps is in [docs/flows/index.md](docs/flows/index.md).
