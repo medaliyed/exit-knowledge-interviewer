@@ -8,6 +8,7 @@
     eki interview --plan ID          approve the plan and run the interview in the terminal
     eki entries --plan ID            list runbook entries and their review status
     eki review --plan ID             review draft entries; quit and resume
+    eki models check                 show each model role's configuration; no provider call
 
 The expert, the work email domains and the source directory come from settings
 (``EKI_EXPERT_NAME`` and friends) and can be overridden on the command line.
@@ -31,7 +32,7 @@ from eki.audit import (
 from eki.auth import (
     AuthenticationError,
 )
-from eki.cli import admin, interview, knowledge, pipeline, review
+from eki.cli import admin, interview, knowledge, models, pipeline, review
 from eki.cli.common import USAGE_ERROR, fail
 from eki.config import ConfigError, get_settings
 from eki.db import connect, pending_warning
@@ -180,6 +181,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     audit.add_argument("--after", type=int, default=0)
     audit.add_argument("--limit", type=int, default=100)
+    model_commands = commands.add_parser(
+        "models", help="inspect model role configuration (local operator)"
+    ).add_subparsers(dest="model_command", required=True)
+    model_commands.add_parser(
+        "check", help="show each role's model, limits, credential and capability; no provider call"
+    )
     followup_cli.add_parser(commands)
     return parser
 
@@ -202,9 +209,11 @@ def _warn_if_migrations_pending() -> None:
 
 def _main(argv: list[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
-    if arguments.command != "migrate":
+    if arguments.command not in ("migrate", "models"):
         _warn_if_migrations_pending()
     try:
+        if arguments.command == "models":
+            return models.check(get_settings())
         if arguments.command == "follow-up":
             return followup_cli.execute(arguments, get_settings())
         if arguments.command == "index-runbook":

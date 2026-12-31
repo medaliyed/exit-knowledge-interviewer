@@ -20,16 +20,27 @@ from eki.search.embedding import (
 def configured(
     settings: Settings, *, run_id: UUID | None = None, identity: str | None = None
 ) -> SearchEmbedder:
-    embedder: LiteLLMEmbedder | None
+    """The embedder for new indexing, or the one a saved ``identity`` was built with.
+
+    A query must use the vector space its index was built in. A saved identity
+    therefore resolves to the matching configured deployment, to the provider's
+    default deployment for an identity saved without a custom endpoint, or to an
+    error. It never falls back to a different deployment of the same model name.
+    """
     if identity == HashingEmbedder.name:
         return HashingEmbedder()
-    if identity is not None:
+    embedder = litellm_embedder(settings, "artifact_embedding")
+    if identity is not None and (embedder is None or embedder.name != identity):
+        if identity.startswith("litellm+"):
+            raise ModelError(
+                "artifact index was built with a custom embedding deployment that is not "
+                "configured; restore its EKI_MODEL_ARTIFACT_EMBEDDING and EKI_MODEL_OPTIONS "
+                "or run eki reindex-artifacts"
+            )
         if not identity.startswith("litellm:") or not identity.endswith(":256"):
             raise ModelError("artifact index uses an unsupported model identity")
         model = identity[len("litellm:") : -len(":256")]
         embedder = LiteLLMEmbedder(model, settings.model_timeout_seconds, work_domains(settings))
-    else:
-        embedder = litellm_embedder(settings, "artifact_embedding")
     if embedder is None:
         return HashingEmbedder()
     return AuditedEmbedder(

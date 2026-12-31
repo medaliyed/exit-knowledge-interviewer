@@ -47,7 +47,7 @@ from eki.interview.models import (
 )
 from eki.interview.plan import approve as approve_plan
 from eki.llm import ChatModel, ModelError
-from eki.llm.providers import chat_model
+from eki.llm.providers import chat_configuration, chat_model
 from eki.llm.tracing import NullTracer, TracedModel, Tracer, build_tracer
 from eki.runbook.models import SectionName
 from eki.runbook.service import correct_entries
@@ -731,5 +731,5 @@ def build_service(settings: Settings) -> InterviewService:
         work_email_domains=domains,
         tracer=build_tracer(settings),
         artifact_resolver=lambda conn, run_id: artifact_embedder_for_run(conn, run_id, settings),
-        draft_configuration={"timeout_seconds": settings.model_timeout_seconds, "max_tokens": 4096},
+        draft_configuration=chat_configuration(settings, "drafter"),
     )

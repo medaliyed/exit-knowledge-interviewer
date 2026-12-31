@@ -1,5 +1,7 @@
 """Optional semantic embeddings behind the existing redacted-text boundary."""
 
+import hashlib
+import json
 import math
 from collections.abc import Sequence
 from typing import Protocol
@@ -27,6 +29,21 @@ def checked_vectors(vectors: list[list[float]], count: int) -> list[list[float]]
     return vectors
 
 
+def embedding_identity(model: str, endpoint: Endpoint) -> str:
+    """The vector space an index belongs to: the model and where it is served.
+
+    The provider's default deployment keeps the identity used since before
+    endpoints were configurable. A custom endpoint or API version adds a digest
+    of the two, so the same model name served elsewhere never shares vectors.
+    The identity holds no endpoint text and no credential: rotating a key or
+    changing a timeout leaves it unchanged.
+    """
+    if not endpoint.custom:
+        return f"litellm:{model}:256"
+    where = json.dumps([endpoint.api_base, endpoint.api_version]).encode()
+    return f"litellm+{hashlib.blake2b(where, digest_size=8).hexdigest()}:{model}:256"
+
+
 class LiteLLMEmbedder:
     dimensions = 256
 
@@ -39,7 +56,7 @@ class LiteLLMEmbedder:
     ) -> None:
         self.model, self.timeout, self.domains = model, timeout, domains
         self.endpoint = endpoint or Endpoint()
-        self.name = f"litellm:{model}:256"
+        self.name = embedding_identity(model, self.endpoint)
 
     def embed(self, texts: Sequence[RedactedText]) -> list[list[float]]:
         if not texts:
