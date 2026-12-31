@@ -42,3 +42,24 @@ The F17 implementation added `tests/test_live_artifacts.py`: three repetitions
 of three fixed paraphrase cases, with distractor artifacts and separate offline
 hashing/semantic results. This suite has not been run against a provider; it is
 covered by the user's instruction to keep live validation pending.
+
+
+## Attempt on 2026-12-31
+
+The owner asked for a first real-model run. One graded scenario was started
+with the review drafts and the configured Groq model:
+
+```sh
+uv run python evals/grade.py --only G3-month-end --max-calls 25 \
+  --scenarios docs/plans/phase-7-drafts/scenarios \
+  --golden docs/plans/phase-7-drafts/golden
+```
+
+| Check | Result | Reason |
+| --- | --- | --- |
+| G3 month-end interview | Not graded (`GenerationFailed`) | The provider rejected the first call: the Groq key in `.env` has expired |
+
+Result: 1 provider request, 0 input/output tokens, 0 questions, 2.87 seconds.
+The OpenAI key in `.env` has expired too. The dry run over all eight drafts
+passed. Status is unchanged: F15 and F20 have no real-model evidence. Resume
+with a new key exported to the process; the command above is ready to rerun.
