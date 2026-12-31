@@ -45,7 +45,8 @@ jobs:
         run: npm run test:e2e
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # The database suite alone takes about five minutes; ten was no longer enough.
+    timeout-minutes: 20
     services:
       postgres:
         image: pgvector/pgvector:0.8.7-pg16
