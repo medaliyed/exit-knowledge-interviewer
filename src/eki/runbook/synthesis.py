@@ -1,14 +1,17 @@
 """F9: turn recorded notes into cited claims, without a model or new wording."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import get_args
 from uuid import UUID, uuid5
 
 from eki.ingest.redaction import RedactedText
 from eki.interview.models import Note, OpenItem, PlannedTopic
 from eki.runbook.models import (
     SECTION_NAMES,
+    ArtifactKind,
     Claim,
     InterviewTurnCitation,
+    PromptingArtifact,
     RunbookEntry,
     Section,
     SectionName,
@@ -73,8 +76,34 @@ def replace_cited(
     return Section(claims=tuple(claims), open_question=section.open_question)
 
 
+def prompting_artifacts(
+    topic: PlannedTopic, kinds: Mapping[str, str]
+) -> tuple[PromptingArtifact, ...]:
+    """The artifacts the topic's drafted questions quote, in question order, once each.
+
+    ``kinds`` maps the run's artifact IDs to their kinds. A question the expert added
+    quotes nothing, and an artifact the run does not hold (or of an unknown kind) is
+    left out instead of being guessed.
+    """
+    found: dict[str, PromptingArtifact] = {}
+    for question in topic.questions:
+        artifact_id = question.artifact_id
+        if question.origin != "drafted" or not artifact_id or artifact_id in found:
+            continue
+        kind = kinds.get(artifact_id)
+        if kind in get_args(ArtifactKind):
+            found[artifact_id] = PromptingArtifact.model_validate(
+                {"artifact_id": artifact_id, "kind": kind}
+            )
+    return tuple(found.values())
+
+
 def build_entry(
-    session_id: UUID, topic: PlannedTopic, notes: Sequence[Note], open_items: Sequence[OpenItem]
+    session_id: UUID,
+    topic: PlannedTopic,
+    notes: Sequence[Note],
+    open_items: Sequence[OpenItem],
+    prompted_by: Sequence[PromptingArtifact] = (),
 ) -> RunbookEntry:
     """Build one complete draft. Its stable ID makes workflow retries safe."""
     active = {n.section: n for n in notes if n.topic_id == topic.topic_id and not n.superseded}
@@ -106,6 +135,7 @@ def build_entry(
             "id": str(uuid5(session_id, topic.topic_id)),
             "topic_id": topic.topic_id,
             "title": topic.label,
+            "prompted_by": tuple(prompted_by),
             **sections,
         }
     )

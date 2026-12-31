@@ -17,7 +17,7 @@ from eki.errors import ConflictError, NotFoundError
 from eki.followup import gaps, proposals
 from eki.ingest.redaction import RedactedText, redact
 from eki.interview import store as interviews
-from eki.interview.models import Turn
+from eki.interview.models import PlannedTopic, Turn
 from eki.runbook import maintenance as review_metadata
 from eki.runbook import reads, review, store
 from eki.runbook.faithfulness import Unsupported, check_entry
@@ -26,11 +26,12 @@ from eki.runbook.models import (
     Claim,
     EntryStatus,
     InterviewTurnCitation,
+    PromptingArtifact,
     RunbookEntry,
     Section,
     SectionName,
 )
-from eki.runbook.synthesis import build_entry, replace_cited
+from eki.runbook.synthesis import build_entry, prompting_artifacts, replace_cited
 
 
 def validate_sources(conn: psycopg.Connection, session_id: UUID, entry: RunbookEntry) -> None:
@@ -40,6 +41,40 @@ def validate_sources(conn: psycopg.Connection, session_id: UUID, entry: RunbookE
     source only when a proposal explicitly links it to this entry and topic (F22 P5).
     """
     validate_claims(conn, session_id, entry)
+    validate_prompting_artifacts(conn, session_id, entry)
+
+
+def quoted_artifacts(
+    conn: psycopg.Connection, run_id: UUID, topic: PlannedTopic
+) -> tuple[PromptingArtifact, ...]:
+    """What the topic's drafted questions quote, with each artifact's kind from the run."""
+    ids = [q.artifact_id for q in topic.questions if q.artifact_id]
+    if not ids:
+        return ()
+    kinds: dict[str, str] = dict(
+        conn.execute(
+            "SELECT id, kind FROM artifacts WHERE run_id = %s AND id = ANY(%s)", (run_id, ids)
+        ).fetchall()
+    )
+    return prompting_artifacts(topic, kinds)
+
+
+def validate_prompting_artifacts(
+    conn: psycopg.Connection, session_id: UUID, entry: RunbookEntry
+) -> None:
+    """An entry may list only artifacts its own plan topic's drafted questions quote.
+
+    Synthesis is the only writer of the list, so anything else was forged or carried
+    over from another entry. Like a forged citation, it blocks the save.
+    """
+    if not entry.prompted_by:
+        return
+    session = interviews.load_session(conn, session_id)
+    plan = None if session is None else interviews.load_plan(conn, session.plan_id)
+    topic = next((t for t in (plan.topics if plan else ()) if t.topic_id == entry.topic_id), None)
+    allowed = set(quoted_artifacts(conn, plan.run_id, topic)) if plan and topic else set()
+    if any(artifact not in allowed for artifact in entry.prompted_by):
+        raise ValueError("a prompting artifact is not one this entry's plan questions quote")
 
 
 def validate_claims(conn: psycopg.Connection, home: UUID, entry: RunbookEntry) -> None:
@@ -133,7 +168,9 @@ def synthesise(
                 or proposals.applied_to(conn, previous.entry.id)
             ):
                 continue
-            entry = build_entry(session_id, topic, notes, opened)
+            entry = build_entry(
+                session_id, topic, notes, opened, quoted_artifacts(conn, plan.run_id, topic)
+            )
             validate_sources(conn, session_id, entry)
             if previous is not None:
                 entry = entry.model_copy(update={"id": previous.entry.id})

@@ -14,6 +14,7 @@ from eki.errors import NotFoundError
 from eki.ingest.redaction import redact
 from eki.runbook.maintenance import info
 from eki.runbook.models import (
+    ARTIFACT_LABELS,
     SECTION_NAMES,
     ArtifactCitation,
     EntryStatus,
@@ -65,6 +66,13 @@ def render_markdown(
             "Reader feedback pending" if maintenance.get("open_flag_count") else "",
             "",
         ]
+    if entry.prompted_by:
+        lines += [f"{'#' * (level + 1)} Prompted by", ""]
+        lines += [
+            f"- {ARTIFACT_LABELS[artifact.kind]} {escape(artifact.artifact_id)}"
+            for artifact in entry.prompted_by
+        ]
+        lines.append("")
     for name in SECTION_NAMES:
         lines += [f"{'#' * (level + 1)} {name.title()}", ""]
         section = entry.section(name)

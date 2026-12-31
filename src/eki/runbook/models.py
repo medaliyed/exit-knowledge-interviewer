@@ -68,6 +68,28 @@ class InterviewTurnCitation(_Model):
 
 Citation = Annotated[ArtifactCitation | InterviewTurnCitation, Field(discriminator="kind")]
 
+ArtifactKind = Literal["commit", "pull_request", "ticket", "document", "email"]
+ARTIFACT_LABELS: dict[ArtifactKind, str] = {
+    "commit": "Commit",
+    "pull_request": "Pull request",
+    "ticket": "Ticket",
+    "document": "Document",
+    "email": "Email",
+}
+
+
+class PromptingArtifact(_Model):
+    """An ingested artifact that a plan question quoted to start this entry's interview.
+
+    It says where the question came from, not what supports a claim: the evidence
+    for a claim is the expert's answer, cited on the claim. Only the identifier and
+    kind are kept. A reader of an approved entry has no access to source artifacts,
+    so no title, quote or body may travel with the entry.
+    """
+
+    artifact_id: NonBlank
+    kind: ArtifactKind
+
 
 class Claim(_Model):
     text: NonBlank
@@ -125,6 +147,11 @@ class RunbookEntry(_Model):
     approved_by: NonBlank | None = None
     approved_at: AwareDatetime | None = None
 
+    prompted_by: tuple[PromptingArtifact, ...] = ()
+    """The artifacts this topic's drafted plan questions quote, in question order.
+    Set by synthesis; no review action takes it as input. Entries stored before the
+    field existed have none."""
+
     def section(self, name: SectionName) -> Section:
         return cast(Section, getattr(self, name))
 
@@ -135,6 +162,13 @@ class RunbookEntry(_Model):
             for name in SECTION_NAMES
             if not self.section(name).claims and self.section(name).open_question is None
         )
+
+    @model_validator(mode="after")
+    def _check_prompting_artifacts(self) -> Self:
+        ids = [artifact.artifact_id for artifact in self.prompted_by]
+        if len(ids) != len(set(ids)):
+            raise ValueError("a prompting artifact may be listed only once")
+        return self
 
     @model_validator(mode="after")
     def _check_approval(self) -> Self:
