@@ -5,7 +5,15 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig(({ command }) => ({
   plugins: [react(), tailwindcss()],
   base: command === 'build' ? '/assets/workspace/' : '/',
-  build: { outDir: '../src/eki/web/static/workspace', emptyOutDir: true },
+  build: {
+    outDir: '../src/eki/web/static/workspace',
+    emptyOutDir: true,
+    // Third-party code goes in its own file, loaded with the page like the rest.
+    // Nothing is fetched later, so a tab opened before a deployment keeps working.
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] } },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,
