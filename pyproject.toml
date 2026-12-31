@@ -8,7 +8,7 @@ dependencies = [
     "langfuse==5.2.0",
     "langgraph==1.2.20",
     "langgraph-checkpoint-postgres==3.2.0",
-    "litellm==1.108.1",
+    "litellm==1.108.35",
     "mcp==2.3.0",
     "psycopg-pool==3.3.3",
     "psycopg[binary]==3.3.8",
@@ -35,7 +35,8 @@ build-backend = "uv_build"
 
 [tool.uv]
 # Seven-day cooldown: never resolve to a release newer than this (see docs/plans/phase-0.md, D7).
-exclude-newer = "2026-11-06T00:00:00Z"
+# Move it forward only as part of an update (README.md, "Updating dependencies").
+exclude-newer = "2026-12-24T00:00:00Z"
 
 [tool.ruff]
 line-length = 100

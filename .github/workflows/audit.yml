@@ -44,8 +44,19 @@ jobs:
 
       # Reads uv.lock only; nothing is installed. `uv audit` is a preview command in
       # the pinned uv version, hence the explicit flag.
+      #
+      # The four ignored advisories are in orjson 3.13.0, which langgraph requires.
+      # It is the newest orjson release and none of them has a fixed version
+      # (checked 2026-12-31), so there is nothing to move to. They are not judged
+      # harmless: `--ignore-until-fixed` stops ignoring an advisory as soon as a
+      # fix is published, and this job then fails until orjson is bumped.
       - name: Audit locked Python dependencies
-        run: uv audit --locked --preview-features audit-command
+        run: >-
+          uv audit --locked --preview-features audit-command
+          --ignore-until-fixed PYSEC-2026-4403
+          --ignore-until-fixed PYSEC-2026-4404
+          --ignore-until-fixed PYSEC-2026-4405
+          --ignore-until-fixed PYSEC-2026-4406
 
   frontend:
     runs-on: ubuntu-24.04

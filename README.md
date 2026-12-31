@@ -288,6 +288,29 @@ For frontend work, run `npm run dev` in `frontend/` alongside the API; see
 [frontend/README.md](frontend/README.md) for the origin and cookie settings.
 Regenerate the synthetic corpus with `uv run python -m tests.fixtures.generator`.
 
+### Updating dependencies
+
+Every version is pinned. A weekly GitHub workflow (`Dependency audit`) reports
+known vulnerabilities in the locked Python and frontend packages; run the same
+checks locally with the commands in `.github/workflows/audit.yml`.
+
+Python updates are made by hand, because `pyproject.toml` refuses any release
+newer than its `exclude-newer` cutoff (a seven-day cooldown):
+
+1. Set `exclude-newer` to a date seven days ago.
+2. Change the pin in `pyproject.toml` if the package is a direct dependency.
+3. Run `uv lock --upgrade-package NAME`, then `uv sync --locked`.
+4. Run the checks above, including the database tests and the quality gate.
+
+Moving the cutoff alone changes nothing else in `uv.lock`. A package that
+another pin holds back needs that pin moved too: `filelock` 4 needed a newer
+`litellm`, for example.
+
+Dependabot proposes frontend and GitHub Actions updates. A frontend proposal
+fails CI until the bundle is rebuilt: check its branch out, run `npm ci` and
+`npm run build` in `frontend/`, run the frontend checks, and commit the
+rebuilt assets under `src/eki/web/static/workspace`.
+
 ### Without a provider key
 
 The whole pipeline is exercised by tests that use scripted model doubles and a
