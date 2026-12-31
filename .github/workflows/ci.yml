@@ -43,10 +43,11 @@ jobs:
       - name: Browser workflows and accessibility
         working-directory: frontend
         run: npm run test:e2e
+  # The database suite takes most of the time, so it has a job of its own
+  # (`database`, below) that runs beside this one.
   checks:
     runs-on: ubuntu-24.04
-    # The database suite alone takes about five minutes; ten was no longer enough.
-    timeout-minutes: 20
+    timeout-minutes: 10
     services:
       postgres:
         image: pgvector/pgvector:0.8.7-pg16
@@ -89,12 +90,6 @@ jobs:
       - name: Tests
         run: uv run pytest -q
 
-      # Each database test works in its own throwaway schema.
-      - name: Database tests
-        env:
-          EKI_DATABASE_URL: postgresql://eki:ci-only-not-a-secret@localhost:5432/eki
-        run: uv run pytest -q -m db
-
       # Provider-free behavioral gates; human-owned scenarios/golden remain untouched.
       - name: Quality and adversarial evaluations
         env:
@@ -119,3 +114,42 @@ jobs:
         env:
           EKI_DATABASE_URL: postgresql://eki:ci-only-not-a-secret@localhost:5432/eki
         run: uv run pytest -q -m db tests/test_follow_up_browser.py
+
+  database:
+    runs-on: ubuntu-24.04
+    # About seven minutes on its own.
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg16
+        env:
+          POSTGRES_USER: eki
+          # Throwaway value for a container that exists only for this job.
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: eki
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eki -d eki"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7"
+          enable-cache: true
+
+      - name: Install pinned dependencies
+        run: uv sync --locked
+
+      # Each database test works in its own throwaway schema. The browser journey
+      # in this suite skips here; the `checks` job installs a browser and runs it.
+      - name: Database tests
+        env:
+          EKI_DATABASE_URL: postgresql://eki:ci-only-not-a-secret@localhost:5432/eki
+        run: uv run pytest -q -m db
