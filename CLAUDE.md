@@ -187,6 +187,20 @@ model, no stored state, nothing blocked. It compares words, not meaning, so a
 paraphrase is listed and a wrong claim made of the answer's own words is not.
 Confidential turns are never read; reader responses do not include it.
 
+Prompting artifacts: `RunbookEntry.prompted_by` lists the artifacts the entry's
+plan topic's drafted questions quote, in question order, once each, as
+`{artifact_id, kind}` only: never a title, quote or body, because readers of an
+approved entry have no access to source artifacts. It is provenance for the
+questions, not evidence for a claim. Synthesis is its only writer
+(`prompting_artifacts`); edits, corrections, approvals and proposal applies
+keep it and never accept it as input. `validate_prompting_artifacts` refuses a
+listed artifact the entry's own plan questions do not quote. Claim citations
+stay interview turns only; do not add `ArtifactCitation` to claims: the evidence
+check refuses it and the faithfulness check would skip the claim. Entries stored
+before the field have an empty list and are not backfilled. It is shown in
+`eki review`, the browser entry view, entry responses (owners and readers) and
+the Markdown export. See `docs/plans/entry-prompting-artifacts.md`.
+
 Editing an approved or rejected entry returns it to draft. Correcting a cited
 turn updates its claims and reopens review. Each change increments the version;
 review and corrections share the session lock and commit atomically. A stopped
@@ -305,7 +319,8 @@ their previously authorized evidence to the configured provider.
   `--output PATH` creates a new UTF-8 file and refuses to overwrite an existing one.
 
 Exports contain all seven sections, ordered steps, open questions, approval
-metadata, version and deduplicated source footnotes. Untrusted HTML/Markdown is
+metadata, version, deduplicated source footnotes and, when the entry has one,
+the "Prompted by" list. Untrusted HTML/Markdown is
 escaped. Drafts/rejected entries cannot be exported even by owners/admins.
 Search, answer and export never fetch a transcript to expand a citation.
 

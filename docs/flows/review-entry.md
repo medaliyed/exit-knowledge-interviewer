@@ -142,6 +142,14 @@ retains the expert-name check; maintenance uses the current owner subject.
   Procedure text is split into the same ordered steps as synthesis, respecting
   abbreviations and explicit lists. Each step cites the correction turn;
   unrelated claims keep their text and citations (`src/eki/runbook/steps.py`).
+- **"Prompted by" is provenance, not evidence.** An entry lists the artifacts
+  its topic's drafted plan questions quote, as ID and kind only, so a reader
+  can find the ticket or commit a question was about without gaining access to
+  source text. Synthesis sets the list and edits, corrections and approvals
+  keep it. A listed artifact that the entry's own plan questions do not quote
+  blocks the save, like a forged citation. Claim citations remain interview
+  turns only (`validate_prompting_artifacts` in `src/eki/runbook/service.py`).
+  Entries stored before the list existed have none and are not backfilled.
 - **Approval queues a durable indexing job.** A background worker prepares the
   search index; search never embeds entry content itself. An approved entry can
   be opened and exported before its index is ready; see

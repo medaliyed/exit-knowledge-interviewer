@@ -217,9 +217,16 @@ export interface EntrySummary extends ReviewMetadata {
   claim_count?: number;
   open_question_count?: number;
 }
+export type ArtifactKind = 'commit' | 'pull_request' | 'ticket' | 'document' | 'email';
+/** A source artifact a plan question quoted. An identifier and kind; never source text. */
+export interface PromptingArtifact {
+  artifact_id: string;
+  kind: ArtifactKind;
+}
 export type Entry = EntrySummary &
   Record<SectionName, Section> & {
     summary?: string;
+    prompted_by?: PromptingArtifact[];
     approved_by: string | null;
     approved_at: string | null;
     session_id?: string;

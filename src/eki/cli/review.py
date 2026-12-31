@@ -25,7 +25,12 @@ from eki.interview.service import (
     NotFoundError,
 )
 from eki.runbook.faithfulness import Unsupported
-from eki.runbook.models import SECTION_NAMES, EntryStatus, InterviewTurnCitation
+from eki.runbook.models import (
+    ARTIFACT_LABELS,
+    SECTION_NAMES,
+    EntryStatus,
+    InterviewTurnCitation,
+)
 from eki.runbook.review import SectionEdit
 from eki.runbook.service import RunbookService
 from eki.runbook.store import StoredEntry
@@ -35,6 +40,14 @@ def _show_entry(stored: StoredEntry, unsupported: Sequence[Unsupported] = ()) ->
     entry = stored.entry
     doubts = {(u.section, u.index): u.terms for u in unsupported}
     print(f"\n{entry.title} ({entry.status.value}, version {stored.version}) [{entry.id}]")
+    if entry.prompted_by:
+        # Where the plan's questions came from. It is approved together with the entry.
+        print(
+            "  Prompted by: "
+            + "; ".join(
+                f"{ARTIFACT_LABELS[a.kind].lower()} {a.artifact_id}" for a in entry.prompted_by
+            )
+        )
     for name in SECTION_NAMES:
         section = entry.section(name)
         print(f"  {name}:")

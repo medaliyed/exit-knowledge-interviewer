@@ -99,7 +99,8 @@ line and, where there is one, their Outcome section.
 Added after the phases: synthesis keeps drafts the expert edited by hand
 (F10), review lists claims that say more than the answer they cite (F9), and
 synthesis and corrections share an abbreviation-aware procedure step splitter
-(F9).
+(F9), and each entry lists the artifacts whose plan questions prompted its
+interview ([plan](plans/entry-prompting-artifacts.md), F9).
 
 Phase 5 starts with F14: an accepted answer must survive a process restart
 without retyping or duplicate turns. Its PDR defines five ordered deliverables,

@@ -87,3 +87,30 @@ Markdown export. Search hits and Q&A evidence are unchanged.
 6. A stored entry without the field loads with an empty list.
 7. pytest (default and db), the quality gate, ruff, mypy and the frontend
    checks pass.
+
+## Outcome — 2026-12-31
+
+Shipped as designed, test first, with no migration and no new dependency.
+
+- `PromptingArtifact` and `RunbookEntry.prompted_by` (`eki.runbook.models`);
+  the pure rule `prompting_artifacts` (`eki.runbook.synthesis`); the kind lookup
+  and the forgery check `validate_prompting_artifacts`, called from the same
+  place as the claim evidence check on every save (`eki.runbook.service`).
+- Shown in `eki review`, the browser entry view, entry responses and the
+  Markdown export.
+
+| # | Result | Evidence (`tests/test_prompting_artifacts.py` unless noted) |
+| --- | --- | --- |
+| 1 | Met | order, once-each and expert-added cases; `test_synthesis_lists_the_artifact_each_topics_question_quotes` |
+| 2 | Met | `test_the_list_survives_approval_edit_and_correction` |
+| 3 | Met | another topic's artifact, a wrong kind and an unknown artifact each block approval and edit |
+| 4 | Met | the default and database suites pass with no existing test changed |
+| 5 | Met | owner and reader responses, the reader's Markdown download, the terminal review line, and the browser test `an entry names the artifacts that prompted its interview` |
+| 6 | Met | `test_an_entry_without_the_field_loads_with_an_empty_list`; an approved entry stored without it is not backfilled |
+| 7 | Met | 588 default tests and 423 database tests passed; quality gate 78 tests, 0 failures; ruff and mypy clean; frontend 20 unit tests and 61 browser tests passed, with the bundled assets rebuilt |
+
+Not covered: applying a follow-up proposal was not given its own test for the
+list. It changes sections through the same copy-and-validate path as an edit,
+which is tested. No run against a real model; the artifacts come from the
+plan, not from a model, so none is needed for this feature.
+

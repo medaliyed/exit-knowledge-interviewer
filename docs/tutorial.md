@@ -698,6 +698,11 @@ Approved by: Nadia Ferrand
 The backslashes are deliberate: text that came from people is escaped so that
 it cannot change the formatting. A Markdown viewer hides them.
 
+An export made today also has a short `Prompted by` section above `Trigger`. It
+lists the tickets, commits or other artifacts that the plan's questions for
+this topic quoted, by ID and kind. The block above was captured before that
+section existed.
+
 You are done. You have taken one expert's work history all the way to an
 approved, searchable, exportable runbook.
 

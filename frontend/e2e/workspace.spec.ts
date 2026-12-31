@@ -198,6 +198,12 @@ test('editing an approved section returns to draft and requires a separate appro
   expect(mock.entry.status).toBe('approved');
 });
 
+test('an entry names the artifacts that prompted its interview', async ({ page }) => {
+  await mockWorkspace(page, { approvedPlan: true, approvedEntry: true });
+  await signIn(page, `${workspace}/entries/${ids.entry}`);
+  await expect(page.getByText('Prompted by ticket TCK-0004 · pull request 9f2c1ab')).toBeVisible();
+});
+
 test('rejecting an entry requires a reason and records the explicit decision', async ({ page }) => {
   const mock = await mockWorkspace(page, { approvedPlan: true });
   await signIn(page, `${workspace}/entries/${ids.entry}`);

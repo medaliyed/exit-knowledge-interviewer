@@ -190,7 +190,11 @@ that index/model pair atomically.
 ## Runbook entries
 
 One entry per plan topic, seven sections each. A section holds claims or one
-open question. Every claim carries the citation it came from.
+open question. Every claim carries the citation it came from: always an
+interview turn. An entry also lists, under "Prompted by", the artifacts its
+topic's drafted plan questions quote (ID and kind only). That list says where
+the questions came from; it is not evidence for a claim, and no review action
+can change it (`eki.runbook.synthesis.prompting_artifacts`).
 
 ```mermaid
 stateDiagram-v2

@@ -247,3 +247,48 @@ async def test_an_approved_entry_stored_before_the_field_is_not_backfilled(
     assert before.entry.prompted_by == () and before.entry.status == "approved"
     service.synthesise(session)
     assert service.get(entry_id) == before
+
+
+def test_review_in_the_terminal_shows_the_list_under_the_title(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from eki.cli.review import _show_entry
+
+    listed = entry(
+        prompted_by=[
+            {"artifact_id": "TCK-0001", "kind": "ticket"},
+            {"artifact_id": "PR-12", "kind": "pull_request"},
+        ]
+    )
+    _show_entry(store.StoredEntry(listed, uuid4(), 1, None))
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[2] == "  Prompted by: ticket TCK-0001; pull request PR-12"
+    _show_entry(store.StoredEntry(entry(), uuid4(), 1, None))
+    assert "Prompted by" not in capsys.readouterr().out
+
+
+@pytest.mark.db
+@pytest.mark.anyio
+async def test_owner_and_reader_responses_carry_ids_and_kinds_only(scratch: Scratch) -> None:
+    from fastapi.testclient import TestClient
+
+    from eki.access import set_owner, set_readers
+    from eki.api.app import create_app
+    from tests.test_api_access import ADMIN, OWNER, authenticator, headers
+
+    session = await finished(scratch)
+    books = RunbookService(scratch.dsn)
+    first = books.list(session)[0]
+    books.approve(UUID(first.entry.id), OWNER.name)
+    with scratch.connect() as conn:
+        run_id = interviews.load_session(conn, session).run_id  # type: ignore[union-attr]
+        set_owner(conn, run_id, OWNER.subject, ADMIN)
+        set_readers(conn, run_id, ["reader"], OWNER)
+    client = TestClient(create_app(runbook_service=books, authenticator=authenticator()))
+    expected = [a.model_dump() for a in first.entry.prompted_by]
+    assert expected and set(expected[0]) == {"artifact_id", "kind"}
+    for subject in ("owner", "reader"):
+        body = client.get(f"/entries/{first.entry.id}", headers=headers(subject)).json()
+        assert body["prompted_by"] == expected, subject
+    document = client.get(f"/entries/{first.entry.id}/markdown", headers=headers("reader")).text
+    assert "## Prompted by" in document and "Ticket TCK" in document

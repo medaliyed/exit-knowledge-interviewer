@@ -7,7 +7,7 @@ import { EntryMaintenance } from './EntryMaintenance';
 import { dayAfter } from './reviewMetadata';
 import { sections } from '../types';
 
-import { errorMessage, date } from './messages';
+import { artifactLabels, errorMessage, date } from './messages';
 import { ClaimContent } from './ClaimContent';
 export function EntryView() {
   const {
@@ -91,6 +91,14 @@ export function EntryView() {
           {entry.approved_by && entry.approved_at && (
             <p className="small muted">
               Approved by {entry.approved_by} · {date(entry.approved_at)} · version {entry.version}
+            </p>
+          )}
+          {Boolean(entry.prompted_by?.length) && (
+            <p className="small muted">
+              Prompted by{' '}
+              {entry.prompted_by
+                ?.map(artifact => `${artifactLabels[artifact.kind]} ${artifact.artifact_id}`)
+                .join(' · ')}
             </p>
           )}
         </div>

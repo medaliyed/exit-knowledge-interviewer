@@ -138,6 +138,10 @@ export async function mockWorkspace(page: Page, options: MockOptions = {}) {
     summary: '',
     unsupported: [],
     decisions: [],
+    prompted_by: [
+      { artifact_id: 'TCK-0004', kind: 'ticket' },
+      { artifact_id: '9f2c1ab', kind: 'pull_request' },
+    ],
     ...(Object.fromEntries(
       sections.map(name => [
         name,
