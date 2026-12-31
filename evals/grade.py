@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--compare must name a valid readable report") from None
         os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
         os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
-        from eki.llm.providers import chat_model
+        from eki.llm.providers import chat_configuration, chat_model
 
         domains = frozenset(d for scenario, _ in pairs for d in scenario.expert.work_domains)
         models = {
@@ -88,6 +88,13 @@ def main(argv: list[str] | None = None) -> int:
                 interviewer=models["interviewer"],
                 max_calls=args.max_calls,
                 timeout_seconds=settings.model_timeout_seconds,
+                role_limits={
+                    role: {
+                        key: chat_configuration(settings, role)[key]
+                        for key in ("timeout_seconds", "max_tokens")
+                    }
+                    for role in ("drafter", "interviewer")
+                },
             )
         )
         save(report, path)

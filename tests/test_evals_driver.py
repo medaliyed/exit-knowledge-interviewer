@@ -253,6 +253,67 @@ async def test_grader_builds_its_models_through_the_shared_factory(
     assert interviewer["max_tokens"] == 700
 
 
+async def test_report_records_each_roles_own_limits(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """F23: a role with its own timeout or output cap is reported with it, not the default."""
+    args = write_pair(tmp_path)
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql://unused",
+        model_drafter="hosted/drafter",
+        model_interviewer="local/interviewer",
+        model_options=json.dumps(
+            {
+                "interviewer": {
+                    "api_base": "http://private-host.test/v1",
+                    "timeout_seconds": 180,
+                    "max_tokens": 700,
+                }
+            }
+        ),
+    )
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    monkeypatch.setenv("GROQ_API_KEY", "synthetic-test-key")
+    passed: dict[str, Any] = {}
+
+    async def fake_run(*args: Any, **kwargs: Any) -> Report:
+        passed.update(kwargs)
+        return report()
+
+    monkeypatch.setattr(cli, "run_all", fake_run)
+    monkeypatch.setattr(cli, "save", lambda value, path: None)
+    assert await asyncio.to_thread(cli.main, args) == 0
+    limits = {
+        "drafter": {"timeout_seconds": 60.0, "max_tokens": 4096},
+        "interviewer": {"timeout_seconds": 180.0, "max_tokens": 700},
+    }
+    assert passed["role_limits"] == limits
+
+    saved = await run_all(
+        (),
+        dsn="postgresql://unused",
+        drafter=ScriptedModel([]),
+        interviewer=ScriptedModel([]),
+        role_limits=limits,
+    )
+    assert saved.settings["roles"] == limits
+    assert "timeout_seconds" not in saved.settings and "max_tokens" not in saved.settings
+    assert "private-host" not in saved.model_dump_json()
+
+
+async def test_report_without_role_limits_keeps_the_shared_values() -> None:
+    saved = await run_all(
+        (),
+        dsn="postgresql://unused",
+        drafter=ScriptedModel([]),
+        interviewer=ScriptedModel([]),
+        timeout_seconds=45,
+    )
+    assert saved.settings["timeout_seconds"] == 45 and saved.settings["max_tokens"] == 4096
+    assert "roles" not in saved.settings
+
+
 async def test_scenarios_continue_after_an_exception_and_errors_never_echo_secrets(
     monkeypatch: MonkeyPatch,
 ) -> None:

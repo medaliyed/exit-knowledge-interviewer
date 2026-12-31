@@ -123,7 +123,8 @@ paraphrases may fail and false claims using the expert's words may pass.
 Each run prints a table per scenario and `N of M passed`, then saves a new
 `reports/evals/<UTC time>.json`. `--report reports/evals/NAME.json` selects a new
 path inside `reports/`; existing files are never overwritten. Reports record
-time, git revision, model names, limits/timeouts, question caps, every check,
+time, git revision, model names, limits/timeouts (each role's own timeout and
+output cap when `EKI_MODEL_OPTIONS` sets them; never an endpoint), question caps, every check,
 call/token usage, duration, redacted transcript, notes and open items. They do
 not contain provider keys, DSNs, `.env` contents or raw exception messages.
 

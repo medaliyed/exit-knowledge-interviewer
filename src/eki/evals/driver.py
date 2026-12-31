@@ -2,7 +2,7 @@
 
 import asyncio
 import subprocess
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, time
@@ -39,6 +39,8 @@ ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_LIMITS = Limits()
 MAIL_FOLDERS = ("Inbox", "Sent", "Vendors")
 Pair = tuple[Scenario, Golden]
+RoleLimits = Mapping[str, Mapping[str, float | int]]
+"""Per model role: ``timeout_seconds`` and ``max_tokens`` only. Never an endpoint."""
 
 
 def load_pairs(scenarios: Path, golden: Path, *, root: Path = ROOT) -> tuple[Pair, ...]:
@@ -118,6 +120,7 @@ async def run_scenario(
     max_calls: int = 40,
     limits: Limits = DEFAULT_LIMITS,
     timeout_seconds: float = 60,
+    role_limits: RoleLimits | None = None,
     root: Path = ROOT,
 ) -> ScenarioResult:
     started = perf_counter()
@@ -162,7 +165,11 @@ async def run_scenario(
                     limits=replace(
                         limits, turns_per_topic=min(limits.turns_per_topic, scenario.question_cap)
                     ),
-                    draft_configuration={"timeout_seconds": timeout_seconds, "max_tokens": 4096},
+                    draft_configuration=dict(
+                        (role_limits or {}).get(
+                            "drafter", {"timeout_seconds": timeout_seconds, "max_tokens": 4096}
+                        )
+                    ),
                 )
                 plan = await service.draft_plan(run_id)
                 if len(plan.topics) != 1:
@@ -261,8 +268,12 @@ async def run_all(
     max_calls: int = 40,
     limits: Limits = DEFAULT_LIMITS,
     timeout_seconds: float = 60,
+    role_limits: RoleLimits | None = None,
     root: Path = ROOT,
 ) -> Report:
+    """Grade every pair. ``role_limits`` records each model role's own timeout and
+    output cap when roles are configured separately; without it the shared
+    ``timeout_seconds`` and the default cap are recorded, as before."""
     run_at = datetime.now(UTC)
     results = []
     for scenario, golden in pairs:
@@ -276,6 +287,7 @@ async def run_all(
                 max_calls=max_calls,
                 limits=limits,
                 timeout_seconds=timeout_seconds,
+                role_limits=role_limits,
                 root=root,
             )
         )
@@ -289,8 +301,11 @@ async def run_all(
         settings={
             "max_calls": max_calls,
             "limits": asdict(limits),
-            "timeout_seconds": timeout_seconds,
-            "max_tokens": 4096,
+            **(
+                {"timeout_seconds": timeout_seconds, "max_tokens": 4096}
+                if role_limits is None
+                else {"roles": {role: dict(values) for role, values in role_limits.items()}}
+            ),
             "mail_folders": MAIL_FOLDERS,
             "question_caps": {s.id: s.question_cap for s, _ in pairs},
         },
