@@ -426,3 +426,26 @@ Still open across phases:
   release yet; it fails again as soon as one is published.
 
 The full list of known gaps is in [docs/flows/index.md](docs/flows/index.md).
+
+## License
+
+`eki` is source-available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE). Copyright 2026 Mohamed Ali
+YEDEAS.
+
+- **Allowed without asking:** any noncommercial purpose. That includes
+  personal study, research, experiments and hobby projects, and use by
+  charities, schools and universities, public research organisations and
+  government institutions. You may change the code and share it under the same
+  terms, as long as the license and the [NOTICE](NOTICE) file go with it.
+- **Not allowed without a separate agreement:** commercial use, for example
+  running it inside a company, offering it as a paid service, or building it
+  into a product that is sold.
+
+For a commercial license, contact the owner through GitHub:
+<https://github.com/medaliyed>.
+
+The license text decides; this summary does not replace it. Because commercial
+use is restricted, this is not an open-source license as the Open Source
+Initiative defines the term.
+

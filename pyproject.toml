@@ -3,6 +3,8 @@ name = "eki"
 version = "0.1.0"
 description = "Exit-Knowledge Interviewer: interviews a departing expert and builds a cited runbook."
 requires-python = ">=3.12,<3.13"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE", "NOTICE"]
 dependencies = [
     "fastapi==0.162.0",
     "langfuse==5.2.0",
