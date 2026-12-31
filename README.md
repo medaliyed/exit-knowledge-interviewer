@@ -79,7 +79,7 @@ to change:
 | `EKI_MODEL_DRAFTER`, `EKI_MODEL_INTERVIEWER` | LiteLLM model names for plan drafting and interviewing (required for those steps) |
 | `GROQ_API_KEY` (or your provider's variable) | Provider credential, under the provider's own name |
 | `EKI_MODEL_TIMEOUT_SECONDS` | Per-call model timeout (default 60) |
-| `EKI_MODEL_OPTIONS` | Optional per-role endpoint, credential variable, API version and limits (JSON). See [docs/model-providers.md](docs/model-providers.md); check with `uv run eki models check` |
+| `EKI_MODEL_OPTIONS` | Optional per-role endpoint, credential variable, API version and limits (JSON). See [docs/model-providers.md](docs/model-providers.md); check with `uv run eki models check`, and add `--ping` to make one real call per role |
 | `EKI_MODEL_EMBEDDING` | Optional runbook embedder (256 dimensions). Blank uses offline hashing |
 | `EKI_MODEL_ARTIFACT_EMBEDDING` | Optional source-artifact embedder (256 dimensions). Blank uses offline hashing |
 | `EKI_MODEL_ANSWERER` | Optional Q&A evidence selector. Blank uses deterministic extraction |

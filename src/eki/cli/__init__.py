@@ -8,7 +8,7 @@
     eki interview --plan ID          approve the plan and run the interview in the terminal
     eki entries --plan ID            list runbook entries and their review status
     eki review --plan ID             review draft entries; quit and resume
-    eki models check                 show each model role's configuration; no provider call
+    eki models check [--ping]        show each model role's configuration; --ping calls each once
 
 The expert, the work email domains and the source directory come from settings
 (``EKI_EXPERT_NAME`` and friends) and can be overridden on the command line.
@@ -186,6 +186,10 @@ def _parser() -> argparse.ArgumentParser:
     ).add_subparsers(dest="model_command", required=True)
     model_commands.add_parser(
         "check", help="show each role's model, limits, credential and capability; no provider call"
+    ).add_argument(
+        "--ping",
+        action="store_true",
+        help="also make one small real, audited call per configured role (needs the database)",
     )
     followup_cli.add_parser(commands)
     return parser
@@ -213,7 +217,7 @@ def _main(argv: list[str] | None = None) -> int:
         _warn_if_migrations_pending()
     try:
         if arguments.command == "models":
-            return models.check(get_settings())
+            return models.check(get_settings(), ping=arguments.ping)
         if arguments.command == "follow-up":
             return followup_cli.execute(arguments, get_settings())
         if arguments.command == "index-runbook":

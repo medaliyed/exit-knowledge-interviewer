@@ -53,6 +53,25 @@ required role has no model, or the list states the model cannot do the job
 (for example an interviewer without tool calling). `unknown` is not a failure:
 a custom or unlisted deployment is only proven by a real call.
 
+This check cannot tell whether a key still works: an expired key counts as
+present. To prove each deployment answers, add `--ping`:
+
+```bash
+uv run eki models check --ping
+```
+
+It makes one small real call per configured role, with the same redaction and
+audit as every other model call, so it needs the database (`eki migrate`
+applied) and costs a few tokens per role. The interviewer is asked to call a
+tool and fails the ping if it answers without one; an embedder must return
+256-dimension vectors. A role whose named credential is missing is skipped. A
+failure shows the error type only (for example `AuthenticationError`), because
+a provider's message can repeat a key or a prompt; some providers report an
+expired key as `BadRequestError`. Ping calls are stored as run-less `model`
+audit events (`check_model` for chat, `embedding` for embedders) under
+`local-operator`. A passing ping says the deployment answers now, not that its
+answers are good.
+
 ## Recipes
 
 Replace `<model>` and `<deployment>` with names you have access to. Listing a

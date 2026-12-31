@@ -200,3 +200,18 @@ Implemented on branch `phase-10-model-providers` in three commits (10a, 10b,
   evidence (F15, F20) is still open and needs a new key.
 - Whether a given embedding deployment honours `dimensions=256` is only known
   at its first call; a wrong size is refused.
+
+
+## Addendum — 2026-12-31: live check and report limits
+
+Added after the phase at the owner's request.
+
+- `eki models check --ping` makes one small audited call per configured role.
+  The provider-free check had reported an expired key as present. Run against
+  the local configuration, the ping failed for both chat roles with
+  `BadRequestError`, which is how the provider reports that expired key. No
+  ping has succeeded against a real provider yet.
+- Graded reports record each role's own timeout and output cap
+  (`settings.roles`) instead of the shared defaults.
+- Verification (local): ruff, format check and mypy clean; `pytest -q` 568
+  passed; `pytest -q -m db` 416 passed; quality gate 78 passed, 0 failed.

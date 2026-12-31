@@ -44,14 +44,23 @@ def chat_configuration(settings: Settings, role: ChatRole) -> dict[str, Any]:
 
 
 def chat_model(
-    settings: Settings, role: ChatRole, *, work_email_domains: frozenset[str] | None = None
+    settings: Settings,
+    role: ChatRole,
+    *,
+    work_email_domains: frozenset[str] | None = None,
+    output_cap: int | None = None,
 ) -> LiteLLMModel:
-    """The role's model as configured. Raises ``ConfigError`` when no model is named."""
+    """The role's model as configured. Raises ``ConfigError`` when no model is named.
+
+    ``output_cap`` can only lower the role's output limit, for a call that needs
+    very little, such as a connectivity check.
+    """
     configuration = chat_configuration(settings, role)
+    max_tokens: int = configuration["max_tokens"]
     return LiteLLMModel(
         model_name(settings, role),
         timeout=configuration["timeout_seconds"],
-        max_tokens=configuration["max_tokens"],
+        max_tokens=max_tokens if output_cap is None else min(max_tokens, output_cap),
         work_email_domains=(
             work_domains(settings) if work_email_domains is None else work_email_domains
         ),

@@ -22,6 +22,7 @@ Operation = Literal[
     "draft",
     "interview",
     "answer",
+    "check_model",
     "embedding",
     "approve_plan",
     "approve",

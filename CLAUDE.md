@@ -63,6 +63,7 @@ uv run eki users reset-password --email nadia.ferrand@example.com
 uv run eki users list
 uv run eki audit --auth --after 0 --limit 100
 uv run eki models check                   # each model role's configuration; no provider call
+uv run eki models check --ping            # plus one small real, audited call per role; needs the DB
 uv run python evals/run.py --junit reports/quality.xml         # deterministic quality/privacy gate
 uv run python evals/grade.py --dry-run                        # validate owner-owned pairs, no DB/model
 uv run python evals/grade.py --only G3-month-end --max-calls 25 # opted-in real-model scorecard
@@ -679,6 +680,13 @@ availability (names only) and the capability LiteLLM's bundled model list
 states, without a database or a provider call. Exit 1: a named credential is
 missing, a required role has no model, or the list says the model cannot do
 the job. Unlisted/custom deployments report `unknown`, which is not a failure.
+An expired key still counts as present. `--ping` adds one small real call per
+configured role through the same factories, redaction and audit (run-less
+`model` events, operation `check_model` or `embedding`, user `local-operator`),
+so it needs the database and refuses to call when audit storage is down. The
+interviewer must return a tool call and an embedder 256-dimension vectors.
+Failures show the sanitized error type only; a role whose named credential is
+missing is skipped.
 
 An embedder at the provider's default endpoint keeps the identity
 `litellm:<model>:256`. A custom `api_base`/`api_version` yields
