@@ -300,8 +300,9 @@ an instruction.
 flagged. The model is told only that the section was answered
 (`src/eki/interview/interviewer.py`); the runbook shows a fixed marker.
 
-**Access.** API data routes need a bearer token from `EKI_API_TOKENS`. A run
-has one owner and a list of readers. Owners and admins manage a run and see
+**Access.** API data routes need a browser session cookie (email/password
+accounts, `src/eki/accounts.py`) or a bearer token from `EKI_API_TOKENS`; both
+resolve to the same stable subject. A run has one owner and a list of readers. Owners and admins manage a run and see
 drafts; readers see approved entries only; everyone else gets 404
 (`src/eki/api/security.py`, `src/eki/access.py`).
 

@@ -142,5 +142,7 @@ retains the expert-name check; maintenance uses the current owner subject.
   Procedure text is split into the same ordered steps as synthesis, respecting
   abbreviations and explicit lists. Each step cites the correction turn;
   unrelated claims keep their text and citations (`src/eki/runbook/steps.py`).
-- **Approved entries are indexed lazily**, on the next search; see
+- **Approval queues a durable indexing job.** A background worker prepares the
+  search index; search never embeds entry content itself. An approved entry can
+  be opened and exported before its index is ready; see
   [search-and-ask.md](search-and-ask.md).
