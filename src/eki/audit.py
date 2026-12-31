@@ -5,7 +5,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 import psycopg
@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from eki import pool
+from eki.errors import NotFoundError
 from eki.ingest.redaction import redact
 from eki.llm import ChatModel, Message, Reply, ToolSpec
 
@@ -248,6 +249,53 @@ def list_run_less_events(
         }
         for row in rows
     ]
+
+
+def model_usage(conn: psycopg.Connection, run_id: UUID) -> dict[str, Any]:
+    """Model calls of one run, totalled per operation and model from the audit history.
+
+    Token counts are the ones the provider reported with a completed call; embedding
+    calls report the number of texts instead (``items``). ``unfinished`` calls were
+    started and never recorded a result, so their usage is unknown. A call that served
+    several runs is counted in full for each of them.
+    """
+    rows = conn.execute(
+        "SELECT details->>'operation', coalesce(details->>'model_name', ''), "
+        "count(*) FILTER (WHERE phase = 'started'), "
+        "count(*) FILTER (WHERE phase = 'completed'), "
+        "count(*) FILTER (WHERE phase = 'failed'), "
+        "coalesce(sum((details->>'input_tokens')::bigint) FILTER (WHERE phase = 'completed'), 0), "
+        "coalesce(sum((details->>'output_tokens')::bigint) FILTER (WHERE phase = 'completed'), 0), "
+        "coalesce(sum((details->>'count')::bigint) FILTER (WHERE phase = 'completed'), 0) "
+        "FROM audit_events WHERE run_id = %s AND kind = 'model' GROUP BY 1, 2 ORDER BY 1, 2",
+        (run_id,),
+    ).fetchall()
+    if (
+        not rows
+        and not conn.execute("SELECT 1 FROM ingest_runs WHERE id = %s", (run_id,)).fetchone()
+    ):
+        # A deleted run keeps its events; a run with neither was never there.
+        raise NotFoundError("run not found")
+    listed = [
+        {
+            "operation": operation,
+            "model_name": model,
+            "calls": int(started),
+            "completed": int(completed),
+            "failed": int(failed),
+            "unfinished": max(0, int(started) - int(completed) - int(failed)),
+            "input_tokens": int(tokens_in),
+            "output_tokens": int(tokens_out),
+            "items": int(items),
+        }
+        for operation, model, started, completed, failed, tokens_in, tokens_out, items in rows
+    ]
+    totalled = ("calls", "completed", "failed", "unfinished", "input_tokens", "output_tokens")
+    return {
+        "run_id": str(run_id),
+        "rows": listed,
+        "total": {key: sum(row[key] for row in listed) for key in totalled},
+    }
 
 
 def list_auth_events(

@@ -63,6 +63,7 @@ uv run eki users reset-password --email nadia.ferrand@example.com
 uv run eki users list
 uv run eki audit --auth --after 0 --limit 100
 uv run eki audit --run-less --after 0 --limit 100   # events of no run, e.g. models check --ping
+uv run eki usage --run ID                           # model calls and tokens per operation and model
 uv run eki models check                   # each model role's configuration; no provider call
 uv run eki models check --ping            # plus one small real, audited call per role; needs the DB
 uv run python evals/run.py --junit reports/quality.xml         # deterministic quality/privacy gate
@@ -359,7 +360,11 @@ execution; local CLI activity is attributed to `local-operator`.
 
 `GET /runs/{id}/audit?after=0&limit=100` requires owner/admin access. It returns
 `events` and `next_after`; readers cannot access audit history. `eki audit --run ID`
-is the trusted local operator equivalent. Pagination uses ascending committed
+is the trusted local operator equivalent. `eki usage --run ID [--json]` totals that
+run's `model` events per operation and model (`eki.audit.model_usage`): calls,
+failed and unfinished calls, provider-reported tokens of completed calls, and the
+text count of embedding calls. A call that served several runs counts in each; an
+unfinished call has no recorded usage. There is no HTTP route for it. Pagination uses ascending committed
 event IDs (limits 1–500). A short per-schema transaction lock orders audit inserts
 through commit, so concurrent commits cannot fall behind a returned cursor.
 No provider work runs while this lock is held. Events survive run deletion;

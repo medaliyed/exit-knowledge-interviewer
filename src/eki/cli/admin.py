@@ -3,6 +3,7 @@
 import argparse
 import json
 from datetime import UTC, datetime
+from typing import Any
 
 import psycopg
 
@@ -11,6 +12,7 @@ from eki.audit import (
     list_auth_events,
     list_events,
     list_run_less_events,
+    model_usage,
 )
 from eki.auth import (
     Principal,
@@ -89,8 +91,59 @@ def cmd_users(conn: psycopg.Connection, arguments: argparse.Namespace, settings:
     return 0
 
 
+def _usage_table(usage: dict[str, Any]) -> str:
+    """One line per operation and model, then the total and how to read it."""
+    head = ("operation", "model", "calls", "failed", "unfinished", "input", "output", "items")
+    body = [
+        (
+            row["operation"],
+            row["model_name"] or "-",
+            str(row["calls"]),
+            str(row["failed"]),
+            str(row["unfinished"]),
+            # An embedding call reports how many texts it embedded, not tokens.
+            "-" if row["operation"] == "embedding" else str(row["input_tokens"]),
+            "-" if row["operation"] == "embedding" else str(row["output_tokens"]),
+            str(row["items"]) if row["operation"] == "embedding" else "-",
+        )
+        for row in usage["rows"]
+    ]
+    total = usage["total"]
+    last = (
+        "total",
+        "",
+        str(total["calls"]),
+        str(total["failed"]),
+        str(total["unfinished"]),
+        str(total["input_tokens"]),
+        str(total["output_tokens"]),
+        "",
+    )
+    table = [head, *body, last]
+    widths = [max(len(line[column]) for line in table) for column in range(len(head))]
+    lines = [f"Model usage for run {usage['run_id']}"]
+    if not body:
+        lines.append("No model call is recorded for this run.")
+    lines += [
+        "  ".join(
+            cell.ljust(width) if column < 2 else cell.rjust(width)
+            for column, (cell, width) in enumerate(zip(line, widths, strict=True))
+        ).rstrip()
+        for line in table
+    ]
+    lines += [
+        "",
+        "input and output are tokens, as the provider reported them for completed calls.",
+        "items is the number of texts an embedding call was given.",
+        "An unfinished call was started and recorded no result; the provider may still have "
+        "billed it.",
+        "A call that served several runs is counted in full for each of them.",
+    ]
+    return "\n".join(lines)
+
+
 def execute(conn: psycopg.Connection, arguments: argparse.Namespace, settings: Settings) -> int:
-    """``eki audit``, ``maintenance``, ``handover`` and ``access``."""
+    """``eki audit``, ``usage``, ``maintenance``, ``handover`` and ``access``."""
     if arguments.command == "audit":
         page = {"after": arguments.after, "limit": arguments.limit}
         if arguments.auth:
@@ -100,6 +153,10 @@ def execute(conn: psycopg.Connection, arguments: argparse.Namespace, settings: S
         else:
             events = list_events(conn, arguments.run, **page)
         print(json.dumps(events))
+        return 0
+    if arguments.command == "usage":
+        usage = model_usage(conn, arguments.run)
+        print(json.dumps(usage) if arguments.json else _usage_table(usage))
         return 0
     if arguments.command == "maintenance":
         operator = Principal("local-operator", "Local operator", True)

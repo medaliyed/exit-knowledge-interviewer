@@ -186,6 +186,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     audit.add_argument("--after", type=int, default=0)
     audit.add_argument("--limit", type=int, default=100)
+    usage = commands.add_parser(
+        "usage", help="total a run's model calls and tokens from the audit log (local operator)"
+    )
+    usage.add_argument("--run", type=UUID, required=True)
+    usage.add_argument("--json", action="store_true", help="print the totals as JSON")
     model_commands = commands.add_parser(
         "models", help="inspect model role configuration (local operator)"
     ).add_subparsers(dest="model_command", required=True)
@@ -237,7 +242,7 @@ def _main(argv: list[str] | None = None) -> int:
         with connect(settings) as conn:
             if arguments.command == "users":
                 return admin.cmd_users(conn, arguments, settings)
-            if arguments.command in ("audit", "maintenance", "handover", "access"):
+            if arguments.command in ("audit", "usage", "maintenance", "handover", "access"):
                 return admin.execute(conn, arguments, settings)
             if arguments.command == "migrate":
                 return pipeline.cmd_migrate(conn, settings)
