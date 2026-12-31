@@ -40,7 +40,7 @@ These are single-component operations. A sentence is enough.
 | `PATCH /entries/{id}`, `POST /entries/{id}/reject` | Variants of the review flow, described in [review-entry.md](review-entry.md). |
 | `eki export`, `GET /entries/{id}/markdown`, `GET /runbook/export` | Renders approved, permitted entries as Markdown. One read, no model. |
 | `eki access`, `/runs/{id}/owner`, `/runs/{id}/access` | Sets a run's owner and readers, with an audit event in the same transaction. |
-| `eki audit`, `GET /runs/{id}/audit` | Pages through a run's audit events by ascending ID; local `eki audit --auth` lists run-less authentication events. |
+| `eki audit`, `GET /runs/{id}/audit` | Pages through a run's audit events by ascending ID; local `eki audit --auth` lists run-less authentication events and `eki audit --run-less` the other events of no run. |
 | `eki reindex-artifacts --run ID` | Atomically replaces a run's artifact vectors/model identity; described in [ingest.md](ingest.md). |
 | `eki models check [--ping]` | Prints each model role's model, endpoint, limits, credential availability and listed capability, with no database or provider call. `--ping` adds one small audited real call per configured role. See [../model-providers.md](../model-providers.md). |
 | `GET /healthz` | Returns `{"status": "ok"}`. No authentication, no database. |

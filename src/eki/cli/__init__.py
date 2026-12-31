@@ -179,6 +179,11 @@ def _parser() -> argparse.ArgumentParser:
     audit_scope.add_argument(
         "--auth", action="store_true", help="list run-less authentication events"
     )
+    audit_scope.add_argument(
+        "--run-less",
+        action="store_true",
+        help="list other events that belong to no run, such as `eki models check --ping` calls",
+    )
     audit.add_argument("--after", type=int, default=0)
     audit.add_argument("--limit", type=int, default=100)
     model_commands = commands.add_parser(

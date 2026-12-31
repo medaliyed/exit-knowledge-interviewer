@@ -11,7 +11,7 @@ from eki.audit import AuditDetails, AuditRecorder
 from eki.config import EmbeddingRole, Settings, configured_model, work_domains
 from eki.ingest.embedding import Embedder, HashingEmbedder
 from eki.ingest.redaction import RedactedText, redact
-from eki.llm import ModelError
+from eki.llm import ModelError, http_status
 from eki.llm.litellm_model import Endpoint, _litellm
 from eki.llm.providers import endpoint as role_endpoint
 from eki.llm.providers import timeout_seconds
@@ -79,8 +79,10 @@ class LiteLLMEmbedder:
                 raise ValueError
             vectors = [[float(x) for x in item["embedding"]] for item in data]
             return checked_vectors(vectors, len(texts))
-        except Exception:
-            raise ModelError("embedding provider failed or returned invalid vectors") from None
+        except Exception as error:
+            raise ModelError(
+                f"embedding provider failed or returned invalid vectors{http_status(error)}"
+            ) from None
 
 
 class AuditedEmbedder:

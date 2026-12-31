@@ -218,6 +218,38 @@ def list_events(
     ]
 
 
+def list_run_less_events(
+    conn: psycopg.Connection, *, after: int = 0, limit: int = 100
+) -> list[dict[str, object]]:
+    """Events that belong to no run and are not sign-in history, for the local operator.
+
+    For example the calls made by ``eki models check --ping``.
+    """
+    if after < 0 or not 1 <= limit <= 500:
+        raise ValueError("audit pagination requires after >= 0 and limit between 1 and 500")
+    rows = conn.execute(
+        "SELECT id, event_id, at, correlation_id, call_id, user_id, kind, phase, details "
+        "FROM audit_events WHERE kind <> 'auth' AND run_id IS NULL AND id > %s "
+        "ORDER BY id LIMIT %s",
+        (after, limit),
+    ).fetchall()
+    return [
+        {
+            "id": row[0],
+            "event_id": str(row[1]),
+            "at": row[2].isoformat(),
+            "correlation_id": str(row[3]),
+            "call_id": None if row[4] is None else str(row[4]),
+            "run_id": None,
+            "user_id": row[5],
+            "kind": row[6],
+            "phase": row[7],
+            "details": row[8],
+        }
+        for row in rows
+    ]
+
+
 def list_auth_events(
     conn: psycopg.Connection, *, after: int = 0, limit: int = 100
 ) -> list[dict[str, object]]:

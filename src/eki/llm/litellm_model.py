@@ -13,7 +13,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from eki.ingest.redaction import redact
-from eki.llm import Message, ModelError, Reply, ToolCall, ToolSpec, safe_identifier
+from eki.llm import (
+    Message,
+    ModelError,
+    Reply,
+    ToolCall,
+    ToolSpec,
+    http_status,
+    safe_identifier,
+)
 
 DEFAULT_MAX_TOKENS = 4096
 
@@ -94,7 +102,9 @@ class LiteLLMModel:
             response = await litellm.acompletion(**request)
         except Exception as error:
             # The provider's own message can echo the prompt, so only its type is kept here.
-            raise ModelError(f"{type(error).__name__} from model {self.name}") from None
+            raise ModelError(
+                f"{type(error).__name__}{http_status(error)} from model {self.name}"
+            ) from None
         return self._reply(response)
 
     def _clean(self, value: Any) -> Any:

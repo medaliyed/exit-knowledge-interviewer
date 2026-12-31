@@ -237,6 +237,21 @@ def test_ping_events_are_stored_run_less_under_the_local_operator(
     ] * 2
     assert all(row[0] is None and row[1] == "local-operator" and row[5] == CHAT for row in rows)
 
+    # The operator can read them back: they belong to no run and are not sign-in events.
+    get_settings.cache_clear()
+    try:
+        assert main(["audit", "--run-less"]) == 0
+        listed = json.loads(capsys.readouterr().out)
+        assert main(["audit", "--run-less", "--after", str(listed[0]["id"]), "--limit", "2"]) == 0
+        page = json.loads(capsys.readouterr().out)
+        assert main(["audit", "--auth"]) == 0
+        assert json.loads(capsys.readouterr().out) == []
+    finally:
+        get_settings.cache_clear()
+    assert [event["details"]["operation"] for event in listed] == ["check_model"] * 4
+    assert all(event["run_id"] is None and event["kind"] == "model" for event in listed)
+    assert [event["id"] for event in page] == [event["id"] for event in listed[1:3]]
+
 
 @pytest.mark.db
 def test_ping_refuses_to_call_a_provider_when_audit_storage_is_down(
@@ -256,3 +271,35 @@ def test_ping_refuses_to_call_a_provider_when_audit_storage_is_down(
         get_settings.cache_clear()
     assert "audit storage unavailable" in capsys.readouterr().err
     assert provider.chat == []
+
+
+def test_audit_listing_takes_exactly_one_scope() -> None:
+    from eki.cli import _parser
+
+    assert _parser().parse_args(["audit", "--run-less"]).run_less is True
+    for flags in (
+        ["--run-less", "--auth"],
+        ["--run-less", "--run", "12b73503-58cd-4b24-bb19-ea0ae1217601"],
+    ):
+        with pytest.raises(SystemExit):
+            _parser().parse_args(["audit", *flags])
+
+
+def test_a_failed_ping_shows_the_http_status_when_the_provider_gave_one(
+    provider: Provider, run: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Rejected(Exception):
+        status_code = 401
+
+    async def refuse(**request: Any) -> Any:
+        raise Rejected(f"invalid key {SECRET}")
+
+    def refuse_embedding(**request: Any) -> Any:
+        raise Rejected(f"invalid key {SECRET}")
+
+    monkeypatch.setattr("litellm.acompletion", refuse)
+    monkeypatch.setattr("litellm.embedding", refuse_embedding)
+    code, rows = run("--ping", interviewer=CHAT, drafter=CHAT, embedding=EMBED)
+    assert code == 1
+    assert "ping: failed (Rejected (HTTP 401) from model" in rows["interviewer"]
+    assert "(HTTP 401)" in rows["embedding"]

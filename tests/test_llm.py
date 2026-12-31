@@ -262,3 +262,24 @@ async def test_traces_keep_provider_tool_call_ids() -> None:
     model = TracedModel(inner, tracer, step="interview", work_email_domains=WORK_DOMAINS)
     await model.complete([Message("user", text("Start."))])
     assert tracer.calls[0].tool_calls[0].id == PROVIDER_IDS[0]
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (429, "RuntimeError (HTTP 429) from model provider/some-model"),
+        (None, "RuntimeError from model provider/some-model"),
+        ("401 sk-not-a-status", "RuntimeError from model provider/some-model"),
+        (99999, "RuntimeError from model provider/some-model"),
+        (True, "RuntimeError from model provider/some-model"),
+    ],
+)
+async def test_model_error_keeps_only_the_type_and_a_plain_http_status(
+    monkeypatch: pytest.MonkeyPatch, status: Any, expected: str
+) -> None:
+    error = RuntimeError("the provider said: sk-secret-in-the-message")
+    error.status_code = status  # type: ignore[attr-defined]
+    model = litellm_model(monkeypatch, FakeProvider(error=error))
+    with pytest.raises(ModelError) as caught:
+        await model.complete([Message("user", text("hello"))])
+    assert str(caught.value) == expected

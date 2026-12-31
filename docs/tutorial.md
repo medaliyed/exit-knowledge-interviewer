@@ -121,6 +121,40 @@ If nothing is missing it prints `Database is up to date.`
 **What just happened:** `uv sync` installed the exact library versions the
 project pins. `eki migrate` created the empty tables.
 
+### Optional: check that your model answers
+
+Steps 6 and 7 call the model. Find out now whether your key and model names
+work, instead of at the first question:
+
+```bash
+uv run eki models check --ping
+```
+
+It prints one line per model role and makes one small real call for each role
+you configured (two here, a few tokens each). When a call works, the last
+column reads `ping: ok` with the time it took; for the interviewer it adds
+`tool call returned`. Roles you left blank show `not configured`.
+
+This is what a key that no longer works looks like. The output below was
+captured with an expired key:
+
+```text
+Role	Model	Endpoint	Timeout	Max tokens	Credential	Capability	Ping
+interviewer	groq/openai/gpt-oss-120b	provider default	60s	4096	provider default: found	tool calling: supported	ping: failed (BadRequestError (HTTP 401) from model groq/openai/gpt-oss-120b)
+drafter	groq/openai/gpt-oss-120b	provider default	60s	4096	provider default: found	chat: listed	ping: failed (BadRequestError (HTTP 401) from model groq/openai/gpt-oss-120b)
+answerer	not configured (extractive answers, no model)
+embedding	not configured (offline hashing)
+artifact_embedding	not configured (offline hashing)
+Each configured role was called once. A successful ping shows the deployment answers now; it says nothing about answer quality.
+2 problems found.
+```
+
+`provider default: found` only means the key is present. `HTTP 401` means the
+provider refused it: create a new key and put it in `.env`. Without `--ping`
+the command calls nothing and needs no database; it then cannot tell a working
+key from an expired one. Other providers and local models:
+[model-providers.md](model-providers.md).
+
 ## Step 4: read the expert's work
 
 ```bash
@@ -765,6 +799,7 @@ about how well a real model asks questions.
 | `eki: run ... has no topics yet; run: eki map --run ...` | You skipped `eki map` | Run it, then `eki gaps` again |
 | `eki: no completed run ...` | Wrong or mistyped run ID | Copy the ID printed by `eki ingest` again |
 | `eki: EKI_MODEL_DRAFTER is not set (a LiteLLM model name)` | The model lines are missing from `.env` | Redo step 1 |
+| `ping: failed (... (HTTP 401) ...)` from `eki models check --ping`, or `eki: the model could not be reached` | The provider refused the key (401), throttled you (429) or is down (5xx) | For 401, create a new key and put it in `.env`; then run `uv run eki models check --ping` again |
 | `eki: Drafting paused; completed topics are saved. Use the resume command above.` | A provider call failed while drafting | Check provider configuration, inspect the printed generation ID, then use `--resume-generation` to keep completed topics |
 | `Processing paused. Resume the saved message.` | The answer is saved but model or audit processing could not finish | Choose `/retry` at the recovery prompt, or **Resume saved answer** in the browser |
 | `eki: valid EKI_API_TOKEN credentials are required` | Step 9b is not done, or the two token values differ | Fix the two lines in `.env` |

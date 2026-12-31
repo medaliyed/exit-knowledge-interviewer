@@ -38,6 +38,19 @@ class ModelError(Exception):
     """The model could not be reached or returned something unusable. Safe to retry."""
 
 
+def http_status(error: BaseException) -> str:
+    """`` (HTTP 401)`` when a provider error carries a plain status code, else nothing.
+
+    A provider's message can repeat a key or a prompt, so it is never shown. The
+    status is a bare integer and says whether a call was refused, throttled or
+    failed on the provider's side.
+    """
+    status = getattr(error, "status_code", None)
+    if isinstance(status, int) and not isinstance(status, bool) and 100 <= status <= 599:
+        return f" (HTTP {status})"
+    return ""
+
+
 @dataclass(frozen=True)
 class ToolCall:
     id: str

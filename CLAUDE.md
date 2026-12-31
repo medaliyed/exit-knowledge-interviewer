@@ -62,6 +62,7 @@ uv run eki users add --email nadia.ferrand@example.com --name "Nadia Ferrand" --
 uv run eki users reset-password --email nadia.ferrand@example.com
 uv run eki users list
 uv run eki audit --auth --after 0 --limit 100
+uv run eki audit --run-less --after 0 --limit 100   # events of no run, e.g. models check --ping
 uv run eki models check                   # each model role's configuration; no provider call
 uv run eki models check --ping            # plus one small real, audited call per role; needs the DB
 uv run python evals/run.py --junit reports/quality.xml         # deterministic quality/privacy gate
@@ -685,8 +686,10 @@ configured role through the same factories, redaction and audit (run-less
 `model` events, operation `check_model` or `embedding`, user `local-operator`),
 so it needs the database and refuses to call when audit storage is down. The
 interviewer must return a tool call and an embedder 256-dimension vectors.
-Failures show the sanitized error type only; a role whose named credential is
-missing is skipped.
+Failures show the sanitized error type and a plain HTTP status when the
+provider gave one (`eki.llm.http_status`), never the provider's message; a role
+whose named credential is missing is skipped. `eki audit --run-less` lists
+events that belong to no run and are not sign-in history, such as these pings.
 
 An embedder at the provider's default endpoint keeps the identity
 `litellm:<model>:256`. A custom `api_base`/`api_version` yields

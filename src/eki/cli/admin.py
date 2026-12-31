@@ -10,6 +10,7 @@ from eki import access, accounts, maintenance
 from eki.audit import (
     list_auth_events,
     list_events,
+    list_run_less_events,
 )
 from eki.auth import (
     Principal,
@@ -91,13 +92,14 @@ def cmd_users(conn: psycopg.Connection, arguments: argparse.Namespace, settings:
 def execute(conn: psycopg.Connection, arguments: argparse.Namespace, settings: Settings) -> int:
     """``eki audit``, ``maintenance``, ``handover`` and ``access``."""
     if arguments.command == "audit":
-        print(
-            json.dumps(
-                list_auth_events(conn, after=arguments.after, limit=arguments.limit)
-                if arguments.auth
-                else list_events(conn, arguments.run, after=arguments.after, limit=arguments.limit)
-            )
-        )
+        page = {"after": arguments.after, "limit": arguments.limit}
+        if arguments.auth:
+            events = list_auth_events(conn, **page)
+        elif arguments.run_less:
+            events = list_run_less_events(conn, **page)
+        else:
+            events = list_events(conn, arguments.run, **page)
+        print(json.dumps(events))
         return 0
     if arguments.command == "maintenance":
         operator = Principal("local-operator", "Local operator", True)

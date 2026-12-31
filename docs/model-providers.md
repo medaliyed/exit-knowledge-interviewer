@@ -65,12 +65,14 @@ audit as every other model call, so it needs the database (`eki migrate`
 applied) and costs a few tokens per role. The interviewer is asked to call a
 tool and fails the ping if it answers without one; an embedder must return
 256-dimension vectors. A role whose named credential is missing is skipped. A
-failure shows the error type only (for example `AuthenticationError`), because
-a provider's message can repeat a key or a prompt; some providers report an
-expired key as `BadRequestError`. Ping calls are stored as run-less `model`
-audit events (`check_model` for chat, `embedding` for embedders) under
-`local-operator`. A passing ping says the deployment answers now, not that its
-answers are good.
+failure shows the error type and, when the provider gave one, the HTTP status
+(for example `AuthenticationError (HTTP 401)`), because a provider's message
+can repeat a key or a prompt. The status is the reliable part: 401 or 403 is a
+refused key, 429 is throttling, 5xx is the provider's side; some providers
+name an expired key `BadRequestError`. Ping calls are stored as run-less
+`model` audit events (`check_model` for chat, `embedding` for embedders) under
+`local-operator`; read them with `uv run eki audit --run-less`. A passing ping
+says the deployment answers now, not that its answers are good.
 
 ## Recipes
 
