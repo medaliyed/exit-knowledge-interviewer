@@ -13,6 +13,7 @@ frontend/test-results/
 frontend/playwright-report/
 *.tsbuildinfo
 
-# Local git worktrees and editor settings
+# Local git worktrees, editor settings and macOS folder metadata
 .worktrees/
 .vscode/
+.DS_Store
