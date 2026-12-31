@@ -113,8 +113,10 @@ How it is built and how it behaves at runtime: `docs/architecture.md` and
 
 Still open:
 
-- No run against a real model yet. Interview quality, semantic search and
-  model-selected answers are unverified; Phase 5b will record actual evidence.
+- One run against a real model (November 2026, a Groq-hosted model on the
+  synthetic corpus) finished an interview but was never evaluated. Interview
+  quality, semantic search and model-selected answers are unverified; Phase 5b
+  will record actual evidence.
 - Durable message recovery and per-topic plan recovery are implemented. Calls
   interrupted before a durable result may still repeat and be billed again.
 - The expert browser UI is implemented and HTTP-verified; visual browser QA is

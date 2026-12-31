@@ -60,9 +60,11 @@ Things the flow pages flag. Each is cited on its page.
 - **Artifact retrieval is lexical by default.** A separately configured semantic
   model is supported; its real-provider quality remains unverified.
   ([ingest.md](ingest.md))
-- **Nothing here has run against a real model or a real source.** All flows
-  were traced by reading the code and are exercised by tests with scripted
-  model doubles and the synthetic corpus.
+- **Nothing here has been evaluated against a real model, or run against a
+  real source.** All flows were traced by reading the code and are exercised
+  by tests with scripted model doubles and the synthetic corpus. One run with
+  a real model (November 2026) finished an interview on the synthetic corpus;
+  its quality was never measured.
 
 - **Manual screen-reader validation remains pending.** Automated browser
   interaction, responsive-layout and accessibility checks cover the workspace.

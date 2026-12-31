@@ -25,8 +25,8 @@ The workflow is a fixed LangGraph graph with one agentic node, the interviewer.
 
 > **Synthetic data only.** Everything in this repository runs on the synthetic
 > corpus in `tests/fixtures/corpus`. There is no connector to a live mailbox,
-> Git host or issue tracker, and no run against a real model has been recorded
-> yet (see [Status](#status)).
+> Git host or issue tracker. The pipeline has run against a real model once,
+> and that run was never evaluated (see [Status](#status)).
 
 ## Documentation
 
@@ -404,8 +404,9 @@ tests/          tests; synthetic corpus in tests/fixtures/
 | 7 | Golden interview evaluations | Implemented; drafts await owner adoption, no paid run yet |
 | 8 | Successor handover, review dates, reader flags | Implemented |
 | 9 | Focused follow-up interviews | Implemented with synthetic acceptance evidence |
-| 10 | Configurable model providers per role, `eki models check --ping` | Implemented; no real-provider run yet ([recipes](docs/model-providers.md)) |
+| 10 | Configurable model providers per role, `eki models check --ping` | Implemented; no real-provider run since this phase ([recipes](docs/model-providers.md)) |
 | 11 | First real source: a local git clone, read-only and offline | Proposed, not approved or built ([plan](docs/plans/phase-11.md)) |
+| 12 | App container image, readiness check, deploy and backup guide | Proposed, not approved or built ([plan](docs/plans/phase-12.md)) |
 
 Added between phases: each entry lists the artifacts that prompted its
 questions ([plan](docs/plans/entry-prompting-artifacts.md)), and
@@ -414,15 +415,19 @@ questions ([plan](docs/plans/entry-prompting-artifacts.md)), and
 
 Still open across phases:
 
-- No run against a real model yet, so interview quality, semantic retrieval
-  and model-selected answers are unverified. A first graded run on 2026-12-31
+- One run against a real model, never evaluated. In November 2026 the whole
+  pipeline ran once on the synthetic corpus with a Groq-hosted model: a
+  finished interview of 90 questions and 11 drafted entries, none of which was
+  approved. The run's audit log is the only record; nobody measured or wrote
+  up its quality. Interview quality, semantic retrieval and model-selected
+  answers are therefore still unverified. A first graded run on 2026-12-31
   stopped at its first call because the provider key had expired.
 - Source connectors read the synthetic corpus only.
 - A model call interrupted before its result was saved may run, and be billed,
   again on recovery.
 - There is no container image or deployment and backup guide for the app
   itself; `docker compose` starts only Postgres and Langfuse. `/healthz`
-  answers `ok` without checking the database.
+  answers `ok` without checking the database. Phase 12 proposes both.
 - No command or route deletes a run or an expert's stored interview data.
 - The dependency audit ignores four `orjson` advisories that have no fixed
   release yet; it fails again as soon as one is published.
