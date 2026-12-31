@@ -292,3 +292,32 @@ async def test_owner_and_reader_responses_carry_ids_and_kinds_only(scratch: Scra
         assert body["prompted_by"] == expected, subject
     document = client.get(f"/entries/{first.entry.id}/markdown", headers=headers("reader")).text
     assert "## Prompted by" in document and "Ticket TCK" in document
+
+
+@pytest.mark.db
+@pytest.mark.anyio
+async def test_applying_a_follow_up_proposal_keeps_the_list(scratch: Scratch) -> None:
+    """The follow-up plan quotes no artifact; the entry still answers to its first plan."""
+    from eki.auth import acting_as
+    from eki.followup import proposals
+    from tests.followup_support import answered_follow_up
+    from tests.interview_support import TOPIC_IDS
+    from tests.search_support import OWNER
+
+    done = await answered_follow_up(scratch)
+    books = RunbookService(scratch.dsn)
+    before = books.get(done.world.billing)
+    assert before.entry.prompted_by, "the first plan's questions quote an artifact"
+    with acting_as(OWNER):
+        applied, _ = books.apply_proposal(
+            proposals.proposal_id(done.session_id, TOPIC_IDS[0]),
+            OWNER.name,
+            {"rollback": "merge"},
+            expected_revision=1,
+            expected_version=before.version,
+        )
+        assert applied.entry.status == "draft"
+        assert applied.entry.prompted_by == before.entry.prompted_by
+        approved = books.approve(done.world.billing, OWNER.name)
+    assert approved.entry.status == "approved"
+    assert approved.entry.prompted_by == before.entry.prompted_by

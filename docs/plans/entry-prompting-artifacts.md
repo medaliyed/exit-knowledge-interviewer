@@ -109,8 +109,9 @@ Shipped as designed, test first, with no migration and no new dependency.
 | 6 | Met | `test_an_entry_without_the_field_loads_with_an_empty_list`; an approved entry stored without it is not backfilled |
 | 7 | Met | 588 default tests and 423 database tests passed; quality gate 78 tests, 0 failures; ruff and mypy clean; frontend 20 unit tests and 61 browser tests passed, with the bundled assets rebuilt |
 
-Not covered: applying a follow-up proposal was not given its own test for the
-list. It changes sections through the same copy-and-validate path as an edit,
-which is tested. No run against a real model; the artifacts come from the
-plan, not from a model, so none is needed for this feature.
+Applying a follow-up proposal was first left without a test of its own; it now
+has one (`test_applying_a_follow_up_proposal_keeps_the_list`): the list survives
+the apply and the re-approval, although the follow-up plan quotes no artifact.
+No run against a real model; the artifacts come from the plan, not from a
+model, so none is needed for this feature.
 
